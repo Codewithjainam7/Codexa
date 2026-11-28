@@ -840,6 +840,75 @@ const RULES = [
       }
       return null;
     }
+  },
+  {
+    id: "CR-SSRF-002",
+    title: "Cloud Metadata IMDSv1 Exposure & Link-Local SSRF",
+    category: "SECURITY",
+    severity: "CRITICAL",
+    cwe: "CWE-918",
+    fileExtensions: [".java", ".js", ".ts", ".py", ".go", ".tf"],
+    check: (line, lineNum) => {
+      if (/(?:169\.254\.169\.254|metadata\.google\.internal|100\.100\.100\.200)/i.test(line) ||
+          /http_tokens\s*=\s*["']optional["']/i.test(line)) {
+        return {
+          description: "Direct cloud metadata link-local IP reference or optional IMDSv2 token enforcement exposes instance IAM credentials.",
+          remediation: "Enforce IMDSv2 (http_tokens = 'required') and block 169.254.0.0/16 in outbound HTTP clients."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-S3-002",
+    title: "Terraform S3 Bucket Server-Side Encryption Missing",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-311",
+    fileExtensions: [".tf"],
+    check: (line, lineNum) => {
+      if (/sse_algorithm\s*=\s*["']none["']/i.test(line) || /server_side_encryption_enabled\s*=\s*false/i.test(line)) {
+        return {
+          description: "Terraform object storage configuration explicitly disables server-side encryption.",
+          remediation: "Enable SSE-KMS (sse_algorithm = 'aws:kms') with customer-managed KMS keys."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-GHA-002",
+    title: "Unpinned Third-Party GitHub Action (Mutable Tag)",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-829",
+    fileExtensions: [".yml", ".yaml"],
+    check: (line, lineNum) => {
+      if (/^\s*-?\s*uses\s*:\s*(?!actions\/|github\/|\.\/)[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+@(?:v\d+(?:\.\d+)*|main|master|latest)\b/i.test(line)) {
+        return {
+          description: "Third-party GitHub Action referenced via mutable tag or branch instead of immutable 40-char commit SHA.",
+          remediation: "Pin third-party GitHub Actions to a full 40-character commit SHA hash."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-JWT-002",
+    title: "Weak or Hardcoded JWT HMAC Signing Secret",
+    category: "SECURITY",
+    severity: "CRITICAL",
+    cwe: "CWE-321",
+    fileExtensions: [".java", ".js", ".ts", ".py"],
+    check: (line, lineNum) => {
+      if (/(?:jwt\.sign|signWith|hmacShaKeyFor)\s*\([^)]*["'](?:secret|mysecret|changeme|password|123456|dev-secret|test-key|supersecret)["']/i.test(line)) {
+        return {
+          description: "JWT HMAC signing function uses a predictable hardcoded dictionary secret vulnerable to offline brute force.",
+          remediation: "Load a 256-bit+ cryptographic key or asymmetric RS256/ES256 private key from Secrets Manager."
+        };
+      }
+      return null;
+    }
   }
 ];
 
