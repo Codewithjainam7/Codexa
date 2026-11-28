@@ -1,6 +1,6 @@
 {
   "name": "@codexa/cli",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "description": "Autonomous Static Analysis, Security Auditing, CycloneDX SBOM, Taint Analysis & LSP CLI for Codexa",
   "main": "bin/codexa.js",
   "bin": {
