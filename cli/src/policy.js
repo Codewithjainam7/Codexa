@@ -30,7 +30,13 @@ function evaluatePolicy(findings, score, options = {}) {
   return {
     passed: failures.length === 0,
     exitCode: failures.length === 0 ? 0 : 1,
-    failures
+    failures,
+    summary: {
+      criticalCount,
+      highCount,
+      totalFindings: findings.length,
+      score
+    }
   };
 }
 
