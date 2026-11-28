@@ -33,6 +33,18 @@ function applyAutofix(filePath, finding) {
     modified = true;
   }
 
+  // 4. Weak MD5 hash algorithm
+  if ((finding.ruleId === "CR-CRYPTO-001" || finding.ruleId === "CR-SEC-009") && /['"]md5['"]/i.test(line)) {
+    line = line.replace(/['"]md5['"]/ig, "'sha256'");
+    modified = true;
+  }
+
+  // 5. Insecure HTTP Transfer-Encoding header manipulation
+  if (finding.ruleId === "CR-HTTP-001" && /setHeader\s*\(\s*['"]Transfer-Encoding['"]/i.test(line)) {
+    line = `// [Codexa Autofix] Removed unsafe manual Transfer-Encoding header`;
+    modified = true;
+  }
+
   if (modified) {
     lines[targetIndex] = line;
     fs.writeFileSync(filePath, lines.join("\n"), "utf8");
