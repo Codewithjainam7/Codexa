@@ -28,7 +28,10 @@ public class TaintSanitizerRecognizer {
             "parseDouble",
             "parseFloat",
             "valueOf",
-            "matches"
+            "matches",
+            "EscapeString",
+            "quote",
+            "escapeHtml"
     );
 
     private static final Set<String> KNOWN_SANITIZER_CLASSES = Set.of(
