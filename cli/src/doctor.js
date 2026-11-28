@@ -98,7 +98,7 @@ async function runDoctor() {
   });
 
   // 5. Codexa Backend API Server Check
-  const backendCheck = await checkUrl("http://localhost:8080/api/v1/analyses/health", 1500);
+  const backendCheck = await checkUrl("http://localhost:8080/api/v1/health", 1500);
   results.push({
     name: "Codexa Backend Server (:8080)",
     version: backendCheck.ok ? "Online" : "Offline",
