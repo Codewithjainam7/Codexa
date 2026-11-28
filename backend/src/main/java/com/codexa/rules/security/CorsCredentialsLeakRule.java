@@ -34,7 +34,7 @@ public class CorsCredentialsLeakRule implements AnalysisRule {
     );
 
     private static final Pattern WEAK_ORIGIN_REGEX = Pattern.compile(
-            "(?i)(?:origin\\.includes|origin\\.indexOf|origin\\.endsWith|origin\\.contains)\\s*\\([\"'][a-zA-Z0-9.-]+\\.[a-z]{2,}[\"']\\)"
+            "(?i)(?:origin\\.includes|origin\\.indexOf|origin\\.endsWith|origin\\.contains)\\s*\\([\"'][a-zA-Z0-9.-]+\\.[a-z]{2,}[\"']\\)|cors\\(\\s*\\{[^}]*origin\\s*:\\s*true[^}]*credentials\\s*:\\s*true"
     );
 
     @Override
