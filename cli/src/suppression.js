@@ -29,6 +29,16 @@ class SuppressionEngine {
     }
   }
 
+  isRuleIgnored(ruleId) {
+    if (this.ignoredRules.has(ruleId)) return true;
+    for (const pattern of this.ignoredRules) {
+      if (pattern.endsWith("*") && ruleId.startsWith(pattern.slice(0, -1))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /**
    * Filters and marks findings as suppressed if matching inline comments or .codexaignore.
    */
@@ -37,8 +47,8 @@ class SuppressionEngine {
     const suppressedFindings = [];
 
     for (const finding of findings) {
-      // 1. Check project-wide .codexaignore
-      if (this.ignoredRules.has(finding.ruleId)) {
+      // 1. Check project-wide .codexaignore (supports exact IDs and trailing * wildcards)
+      if (this.isRuleIgnored(finding.ruleId)) {
         suppressedFindings.push({
           ...finding,
           suppressions: [
