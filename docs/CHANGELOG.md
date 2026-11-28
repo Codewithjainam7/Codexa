@@ -4,6 +4,28 @@ All notable changes to the Codexa Code Security & Production Readiness Platform 
 
 ---
 
+## [3.6.0] - 2026-11-28
+
+### 🛡️ Rule Catalog Expansion (70+ Rules) & Deep Telemetry
+- **New Security & Cloud Infrastructure Rules**:
+  - Added `CR-SSRF-002` (Cloud Metadata IMDSv1 Exposure & Link-Local SSRF Target, CWE-918).
+  - Added `CR-S3-002` (Terraform S3 Bucket Missing Server-Side Encryption, CWE-311).
+  - Added `CR-GHA-002` (Unpinned Third-Party GitHub Action Mutable Tags, CWE-829).
+  - Added `CR-JWT-002` (Weak or Hardcoded JWT HMAC Signing Secret Literal, CWE-321).
+  - Expanded `CR-CORS-002` to detect Express `cors({ origin: true, credentials: true })`.
+- **CLI & Reporting Enhancements**:
+  - Wired `--format html` executive report generation into CLI binary alongside `sarif`, `csv`, `markdown`, `json`, and `table`.
+  - Embedded OASIS SARIF v2.1.0 `suppressions` and Git `provenance` metadata in `sarif.js`.
+  - Extended `autofix.js` with deterministic MD5 → SHA-256 upgrades and unsafe HTTP `Transfer-Encoding` cleanup.
+  - Added RFC-4180 CSV field escaping & null-byte stripping to backend `CsvFormulaSanitizer`.
+  - Added severity summary counts and classification confidence helpers across `policy.js`, `baseline.js`, and `entropy.js`.
+- **Frontend & Docs**:
+  - Added copy-to-clipboard feedback badge and backdrop click-to-dismiss in `TaintFlowTraceModal.jsx`.
+  - Added AWS IMDSv1 SSRF interactive preset to `PlaygroundView.jsx`.
+  - Updated CLI WorkerPool/Cache benchmarks in `docs/BENCHMARKS.md`.
+
+---
+
 ## [3.5.0] - 2026-11-12
 
 ### 🚀 Enterprise Engine & 65+ Static Rules Expansion
