@@ -7,7 +7,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { scanProject } = require("../src/scanner");
-const { renderScanSummary, renderTable, renderBanner } = require("../src/tui");
+const { renderScanSummary, renderTable, renderBanner, renderInteractiveTriage } = require("../src/tui");
+const { LicenseAuditor } = require("../src/licenseAuditor");
 const { generateSarif } = require("../src/sarif");
 const { generateCsvReport } = require("../src/csvExporter");
 const { generateMarkdownReport } = require("../src/markdownReport");
@@ -25,6 +26,8 @@ function printHelp() {
 
 \x1b[1mCOMMANDS:\x1b[0m
   \x1b[38;2;16;185;129mscan [path]\x1b[0m           Scan repository or file for security vulnerabilities and code smells
+  \x1b[38;2;16;185;129mtriage [path]\x1b[0m         Launch interactive TUI vulnerability triage & remediation drill-down
+  \x1b[38;2;16;185;129mlicenses [path]\x1b[0m       Audit package.json dependencies against copyleft license policies
   \x1b[38;2;16;185;129msbom [path]\x1b[0m           Extract Software Bill of Materials (SBOM) and check supply chain CVEs
   \x1b[38;2;16;185;129mcompliance [path]\x1b[0m     Evaluate regulatory posture (SOC 2, ISO 27001, PCI-DSS, OWASP)
   \x1b[38;2;16;185;129mdoctor\x1b[0m                Check local environment (Node, Java 21, Git, Ollama/GPU, Backend)
@@ -33,7 +36,7 @@ function printHelp() {
   \x1b[38;2;16;185;129mhelp\x1b[0m                  Show this help manual
 
 \x1b[1mOPTIONS for 'scan':\x1b[0m
-  --format <fmt>        Output format: 'tui' (default), 'table', 'json', 'sarif', 'csv', 'markdown'
+  --format <fmt>        Output format: 'tui' (default), 'table', 'json', 'sarif', 'csv', 'markdown', 'html'
   --fail-on <severity>  Exit with code 1 if findings meet or exceed severity:
                         'critical', 'high', 'medium', 'low'
   --output <file>       Write raw output to specified file path
@@ -182,12 +185,49 @@ function handleRulesList() {
   }
 }
 
+function handleTriage(triageArgs) {
+  let targetPath = ".";
+  let severityFilter = null;
+  for (let i = 0; i < triageArgs.length; i++) {
+    const a = triageArgs[i];
+    if (a === "--severity" && triageArgs[i + 1]) {
+      severityFilter = triageArgs[++i];
+    } else if (!a.startsWith("-")) {
+      targetPath = a;
+    }
+  }
+  const result = scanProject(targetPath);
+  renderInteractiveTriage(result.findings, severityFilter);
+}
+
+function handleLicenses(licArgs) {
+  const targetDir = licArgs[0] || ".";
+  const pkgPath = path.join(path.resolve(targetDir), "package.json");
+  if (!fs.existsSync(pkgPath)) {
+    console.log(`\x1b[38;2;245;158;11mNo package.json found in ${path.resolve(targetDir)}\x1b[0m`);
+    return;
+  }
+  const auditor = new LicenseAuditor();
+  const report = auditor.auditPackageJson(pkgPath);
+  console.log(`\x1b[1mCodexa OSS License Compliance Audit\x1b[0m (${report.packageName} · ${report.declaredLicense})`);
+  console.log(`Dependencies scanned: ${report.totalDependencies} | Compliant: ${report.compliant.length} | Violations: ${report.violations.length}`);
+  if (report.violations.length > 0) {
+    process.exitCode = 1;
+  }
+}
+
 async function main() {
   const cmd = args[0];
 
   switch (cmd) {
     case "scan":
       await handleScan(args.slice(1));
+      break;
+    case "triage":
+      handleTriage(args.slice(1));
+      break;
+    case "licenses":
+      handleLicenses(args.slice(1));
       break;
     case "sbom":
       await handleSbom(args.slice(1));
@@ -217,7 +257,7 @@ async function main() {
     case "version":
     case "--version":
     case "-v":
-      console.log("Codexa Static Analysis & Security Auditing CLI v3.5.0 (AST & CycloneDX Engine)");
+      console.log("Codexa Static Analysis & Security Auditing CLI v3.6.0 (AST & CycloneDX Engine)");
       break;
     default:
       console.error(`Unknown command: '${cmd}'. Run 'codexa help' for available commands.`);
