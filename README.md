@@ -8,7 +8,7 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-152%20Passing%20(100%25)-emerald.svg)]()
 [![Production Status](https://img.shields.io/badge/Render%20Cloud-LIVE%20%7C%20UP-success.svg)](https://codexa-ye85.onrender.com)
-[![Rules](https://img.shields.io/badge/Rules-65%2B%20AST%20%26%20Polyglot-purple.svg)](docs/RULES_CATALOG.md)
+[![Rules](https://img.shields.io/badge/Rules-70%2B%20AST%20%26%20Polyglot-purple.svg)](docs/RULES_CATALOG.md)
 [![Scale](https://img.shields.io/badge/Ingestion-3%20GB%20%7C%2050%2C000%20Files-blue.svg)](docs/benchmarks/performance-targets.md)
 [![Taint](https://img.shields.io/badge/Taint%20Analysis-Interprocedural-orange.svg)](docs/architecture/taint-analysis-engine.md)
 [![CallGraph](https://img.shields.io/badge/Call%20Graph-Interprocedural-blue.svg)](docs/architecture/call-graph-engine.md)
@@ -175,9 +175,9 @@ Simulates an external penetration tester mapping out the application's attack su
 
 ---
 
-## 🛡️ 4. Static Rule Catalog (65+ Built-in & Polyglot Rules)
+## 🛡️ 4. Static Rule Catalog (70+ Built-in & Polyglot Rules)
 
-Codexa's rule engine evaluates every AST node against **65+ deterministic static rules** mapped to **OWASP Top 10 (2021)**, **CWE Top 25**, **OWASP API Security**, **CIS Controls v8**, and **OWASP LLM (2025)**. For the exhaustive catalog, see **[RULES_CATALOG.md](docs/RULES_CATALOG.md)**:
+Codexa's rule engine evaluates every AST node against **70+ deterministic static rules** mapped to **OWASP Top 10 (2021)**, **CWE Top 25**, **OWASP API Security**, **CIS Controls v8**, and **OWASP LLM (2025)**. For the exhaustive catalog, see **[RULES_CATALOG.md](docs/RULES_CATALOG.md)**:
 
 | Rule ID | Rule Name | Category | Severity | OWASP Top 10 | CWE ID | Detection Logic |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -247,6 +247,10 @@ Codexa's rule engine evaluates every AST node against **65+ deterministic static
 | `CR-CICD-001` | CI/CD Pipeline Context Script Injection | SECURITY | CRITICAL | A03:2021-Injection | CWE-94 | Direct interpolation of untrusted `${{ github.event... }}` contexts into workflow shell scripts. |
 | `CR-ARCH-002` | Architectural Layer Boundary Inversion | QUALITY | MEDIUM | Clean Architecture | CWE-1061 | Presentation layer Controllers directly injecting database Repositories or DAOs, bypassing domain Services. |
 | `CR-THREAD-001` | ThreadLocal Context Leakage | SECURITY | HIGH | A04:2021-Insecure Design | CWE-404 | ThreadLocal variables in thread-pooled web containers lacking explicit `.remove()` in finally blocks. |
+| `CR-SSRF-002` | Cloud Metadata IMDSv1 Exposure | SECURITY | CRITICAL | A10:2021-SSRF | CWE-918 | Direct link-local metadata IP (`169.254.169.254`) references and Terraform `http_tokens = "optional"` settings. |
+| `CR-S3-002` | Terraform S3 Missing Encryption | SECURITY | HIGH | A02:2021-Cryptographic Failures | CWE-311 | Terraform `aws_s3_bucket` declarations lacking explicit server-side KMS/AES256 encryption blocks. |
+| `CR-GHA-002` | Unpinned Third-Party GitHub Action | SECURITY | HIGH | A08:2021-Software and Data Integrity | CWE-829 | Workflows using mutable tags (`@v2`, `@main`) on third-party actions instead of immutable 40-char commit SHAs. |
+| `CR-JWT-002` | Weak JWT HMAC Signing Secret | SECURITY | CRITICAL | A02:2021-Cryptographic Failures | CWE-321 | Predictable hardcoded dictionary literals (`"secret"`, `"changeme"`) used in JWT token signing calls. |
 
 ---
 
