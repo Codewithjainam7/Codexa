@@ -84,4 +84,20 @@ public class FanInFanOutCalculator {
         return Set.of("if", "for", "while", "switch", "catch", "return", "synchronized", "super", "this", "new")
                 .contains(name);
     }
+
+    /**
+     * Computes average structural complexity and bottleneck count across a collection of metrics.
+     */
+    public Map<String, Object> summarizeMetrics(List<FanMetrics> metrics) {
+        if (metrics == null || metrics.isEmpty()) {
+            return Map.of("totalMethods", 0, "bottlenecks", 0, "averageStructuralComplexity", 0.0);
+        }
+        long bottlenecks = metrics.stream().filter(FanMetrics::isBottleneck).count();
+        double avg = metrics.stream().mapToDouble(FanMetrics::structuralComplexity).average().orElse(0.0);
+        return Map.of(
+                "totalMethods", metrics.size(),
+                "bottlenecks", bottlenecks,
+                "averageStructuralComplexity", Math.round(avg * 100.0) / 100.0
+        );
+    }
 }
