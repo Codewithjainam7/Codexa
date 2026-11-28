@@ -13,10 +13,25 @@ public final class CsvFormulaSanitizer {
         if (input == null || input.isEmpty()) {
             return "";
         }
-        char firstChar = input.charAt(0);
-        if (DANGEROUS_CHARS.indexOf(firstChar) >= 0) {
-            return "'" + input;
+        String cleaned = input.replace("\0", "");
+        if (cleaned.isEmpty()) {
+            return "";
         }
-        return input;
+        char firstChar = cleaned.charAt(0);
+        if (DANGEROUS_CHARS.indexOf(firstChar) >= 0) {
+            return "'" + cleaned;
+        }
+        return cleaned;
+    }
+
+    /**
+     * Sanitizes formula prefixes and applies RFC-4180 CSV quoting when required.
+     */
+    public static String escapeCsvField(String input) {
+        String safe = sanitize(input);
+        if (safe.contains("\"") || safe.contains(",") || safe.contains("\n") || safe.contains("\r")) {
+            return "\"" + safe.replace("\"", "\"\"") + "\"";
+        }
+        return safe;
     }
 }
