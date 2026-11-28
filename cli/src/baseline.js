@@ -38,7 +38,12 @@ function computeDelta(currentFindings, baselineSarifPath) {
   return {
     newFindings,
     fixedFindings,
-    existingFindings
+    existingFindings,
+    summary: {
+      added: newFindings.length,
+      fixed: fixedFindings.length,
+      unchanged: existingFindings.length
+    }
   };
 }
 
