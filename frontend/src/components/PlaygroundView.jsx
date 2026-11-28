@@ -562,6 +562,42 @@ jobs:
           echo "Title: $ISSUE_TITLE"`
       }
     ]
+  },
+  {
+    id: 'cloud-imdsv1-ssrf',
+    title: 'Cloud Metadata IMDSv1 & Link-Local SSRF',
+    language: 'hcl',
+    category: 'SECURITY',
+    code: `resource "aws_instance" "api_worker" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.medium"
+
+  # Vulnerable: Leaves IMDSv1 unauthenticated metadata access enabled
+  metadata_options {
+    http_tokens = "optional"
+  }
+}`,
+    findings: [
+      {
+        id: 'CR-SSRF-002',
+        title: 'Cloud Instance Metadata Service (IMDSv1) Exposure',
+        severity: 'CRITICAL',
+        line: 7,
+        cwe: 'CWE-918',
+        description: 'Optional IMDSv2 token enforcement permits SSRF payloads targeting 169.254.169.254 to exfiltrate EC2 IAM role credentials.',
+        fixSnippet: `resource "aws_instance" "api_worker" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.medium"
+
+  # Fixed: Enforce session-oriented IMDSv2 tokens
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+}`
+      }
+    ]
   }
 ];
 
