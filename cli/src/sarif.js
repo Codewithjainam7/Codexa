@@ -38,27 +38,39 @@ function generateSarif(scanResult) {
     }
   }
 
-  const results = findings.map(f => ({
-    ruleId: f.ruleId,
-    level: toSarifSeverity(f.severity),
-    message: { text: `${f.title}: ${f.description}` },
-    locations: [
-      {
-        physicalLocation: {
-          artifactLocation: {
-            uri: f.file.replace(/\\/g, "/")
-          },
-          region: {
-            startLine: f.line,
-            startColumn: 1,
-            snippet: {
-              text: f.snippet
+  const results = findings.map(f => {
+    const entry = {
+      ruleId: f.ruleId,
+      level: toSarifSeverity(f.severity),
+      message: { text: `${f.title}: ${f.description}` },
+      locations: [
+        {
+          physicalLocation: {
+            artifactLocation: {
+              uri: f.file.replace(/\\/g, "/")
+            },
+            region: {
+              startLine: f.line,
+              startColumn: 1,
+              snippet: {
+                text: f.snippet
+              }
             }
           }
         }
-      }
-    ]
-  }));
+      ]
+    };
+
+    if (Array.isArray(f.suppressions) && f.suppressions.length > 0) {
+      entry.suppressions = f.suppressions;
+    }
+
+    if (f.provenance) {
+      entry.properties = { provenance: f.provenance };
+    }
+
+    return entry;
+  });
 
   return {
     $schema: "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
@@ -68,7 +80,7 @@ function generateSarif(scanResult) {
         tool: {
           driver: {
             name: "Codexa Static Analysis CLI",
-            version: "1.0.0",
+            version: "3.6.0",
             informationUri: "https://github.com/Codewithjainam7/Codexa",
             rules: Array.from(rulesMap.values())
           }
