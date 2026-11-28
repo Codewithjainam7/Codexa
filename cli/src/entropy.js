@@ -27,7 +27,26 @@ function isHighEntropyToken(token) {
   return entropy >= 4.5 && token.length >= 20;
 }
 
+/**
+ * Classifies a candidate secret token by Shannon entropy and encoding format.
+ */
+function classifyTokenEntropy(token) {
+  const entropy = calculateShannonEntropy(token);
+  const isHex = /^[0-9a-fA-F]+$/.test(token || "");
+  const isBase64Like = /^[A-Za-z0-9+/=_-]+$/.test(token || "");
+  const highRisk = isHighEntropyToken(token);
+  const confidence = highRisk ? (entropy >= 4.8 ? "CONFIRMED" : "HIGH") : "LOW";
+  return {
+    entropy,
+    isHex,
+    isBase64Like,
+    highRisk,
+    confidence
+  };
+}
+
 module.exports = {
   calculateShannonEntropy,
-  isHighEntropyToken
+  isHighEntropyToken,
+  classifyTokenEntropy
 };
