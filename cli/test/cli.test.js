@@ -453,3 +453,57 @@ test("TUI Renderer: should support quiet flag to suppress banner", () => {
     renderScanSummary(result, { quiet: true });
   });
 });
+
+test("Rules Catalog v3.6: should detect IMDSv1 SSRF, S3 SSE none, unpinned GHA, and weak JWT secrets", () => {
+  const { getRuleById } = require("../src/rules");
+
+  assert(getRuleById("CR-SSRF-002").check('const url = "http://169.254.169.254/latest/meta-data/";', 1));
+  assert(getRuleById("CR-S3-002").check('sse_algorithm = "none"', 1));
+  assert(getRuleById("CR-GHA-002").check('  uses: thirdparty/security-scan@v2', 1));
+  assert(getRuleById("CR-JWT-002").check('const t = jwt.sign(payload, "changeme");', 1));
+});
+
+test("SARIF & Policy & Baseline & Autofix v3.6: verify enhanced telemetry and remediation", () => {
+  const { generateSarif } = require("../src/sarif");
+  const { evaluatePolicy } = require("../src/policy");
+  const { computeDelta } = require("../src/baseline");
+  const { classifyTokenEntropy } = require("../src/entropy");
+  const { applyAutofix } = require("../src/autofix");
+
+  const sarif = generateSarif({
+    target: ".",
+    findings: [{
+      ruleId: "CR-SQL-001",
+      title: "SQLi",
+      description: "Concat",
+      remediation: "Bind",
+      category: "SECURITY",
+      severity: "HIGH",
+      cwe: "CWE-89",
+      file: "a.js",
+      line: 1,
+      snippet: "select",
+      suppressions: [{ kind: "inSource", status: "accepted" }],
+      provenance: { author: "alice" }
+    }]
+  });
+  assert.strictEqual(sarif.runs[0].results[0].suppressions.length, 1);
+  assert.strictEqual(sarif.runs[0].results[0].properties.provenance.author, "alice");
+
+  const policy = evaluatePolicy([{ severity: "HIGH" }], 90, { maxCritical: 0 });
+  assert.strictEqual(policy.summary.highCount, 1);
+  assert.strictEqual(policy.summary.score, 90);
+
+  const delta = computeDelta([{ ruleId: "CR-SQL-001", file: "a.js" }], null);
+  assert.strictEqual(delta.newFindings.length, 1);
+
+  const ent = classifyTokenEntropy("x9KmP2vL8qR4wZ7nB3cT6yF1aH5jD0sG");
+  assert.strictEqual(ent.highRisk, true);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-fix36-"));
+  const hashFile = path.join(tmpDir, "hash.js");
+  fs.writeFileSync(hashFile, `crypto.createHash('md5').update(x);\n`);
+  assert.strictEqual(applyAutofix(hashFile, { ruleId: "CR-SEC-009", line: 1 }), true);
+  assert(fs.readFileSync(hashFile, "utf8").includes("'sha256'"));
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
