@@ -1,7 +1,9 @@
-import React, { useEffect } from 'react';
-import { X, ArrowDown, ShieldAlert, CheckCircle2, AlertTriangle, Copy, Terminal, ExternalLink } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, ArrowDown, ShieldAlert, CheckCircle2, AlertTriangle, Copy, Check, Terminal, ExternalLink } from 'lucide-react';
 
 export default function TaintFlowTraceModal({ isOpen, onClose, finding }) {
+  const [copied, setCopied] = useState(false);
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) {
@@ -58,10 +60,17 @@ export default function TaintFlowTraceModal({ isOpen, onClose, finding }) {
 
   const copyTraceJson = () => {
     navigator.clipboard.writeText(JSON.stringify(traceSteps, null, 2));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="relative w-full max-w-3xl bg-slate-950 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-5 border-b border-slate-800 bg-slate-900/40">
@@ -87,8 +96,8 @@ export default function TaintFlowTraceModal({ isOpen, onClose, finding }) {
               className="p-2 text-slate-400 hover:text-white hover:bg-slate-800/60 rounded-lg transition-colors text-xs flex items-center gap-1.5 border border-slate-800"
               title="Copy Trace JSON"
             >
-              <Copy className="w-3.5 h-3.5" />
-              <span>Copy Trace</span>
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copied ? 'Copied' : 'Copy Trace'}</span>
             </button>
             <button
               onClick={onClose}
