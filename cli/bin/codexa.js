@@ -11,6 +11,7 @@ const { renderScanSummary, renderTable, renderBanner } = require("../src/tui");
 const { generateSarif } = require("../src/sarif");
 const { generateCsvReport } = require("../src/csvExporter");
 const { generateMarkdownReport } = require("../src/markdownReport");
+const { generateHtmlReport } = require("../src/htmlReport");
 const { runDoctor } = require("../src/doctor");
 const { startLspServer } = require("../src/lsp");
 const { RULES } = require("../src/rules");
@@ -90,6 +91,14 @@ async function handleScan(scanArgs) {
     if (!outputFile) console.log(outputText);
   } else if (format === "markdown" || format === "md") {
     outputText = generateMarkdownReport(result);
+    if (!outputFile) console.log(outputText);
+  } else if (format === "html") {
+    outputText = generateHtmlReport({
+      target: result.target,
+      findings: result.findings,
+      score: result.metrics?.score ?? 100,
+      grade: result.metrics?.grade ?? "A+"
+    });
     if (!outputFile) console.log(outputText);
   } else if (format === "table") {
     renderTable(result.findings);
