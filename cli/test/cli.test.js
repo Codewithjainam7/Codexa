@@ -507,3 +507,24 @@ test("SARIF & Policy & Baseline & Autofix v3.6: verify enhanced telemetry and re
   assert(fs.readFileSync(hashFile, "utf8").includes("'sha256'"));
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test("Suppression & License v3.6: support wildcard .codexaignore and dual SPDX OR licenses", () => {
+  const { SuppressionEngine } = require("../src/suppression");
+  const { LicenseAuditor } = require("../src/licenseAuditor");
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-supp36-"));
+  fs.writeFileSync(path.join(tmpDir, ".codexaignore"), "CR-IAC-*\n");
+  const engine = new SuppressionEngine(tmpDir);
+  const { activeFindings, suppressedFindings } = engine.processSuppressions([
+    { ruleId: "CR-IAC-009", file: "Dockerfile", line: 3 },
+    { ruleId: "CR-SQL-001", file: "Db.java", line: 8 }
+  ]);
+  assert.strictEqual(activeFindings.length, 1);
+  assert.strictEqual(suppressedFindings.length, 1);
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+
+  const auditor = new LicenseAuditor();
+  const dual = auditor.classifyLicense("MIT OR Apache-2.0");
+  assert.strictEqual(dual.type, "PERMISSIVE_DUAL");
+  assert.strictEqual(dual.copyleft, false);
+});
