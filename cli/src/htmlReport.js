@@ -8,11 +8,13 @@ function generateHtmlReport(scanResult) {
   const critical = findings.filter(f => f.severity === "CRITICAL").length;
   const high = findings.filter(f => f.severity === "HIGH").length;
   const medium = findings.filter(f => f.severity === "MEDIUM").length;
+  const low = findings.filter(f => f.severity === "LOW").length;
 
   const findingRows = findings.map(f => `
     <tr class="severity-${f.severity.toLowerCase()}">
       <td><span class="badge ${f.severity.toLowerCase()}">${f.severity}</span></td>
       <td><strong>${escapeHtml(f.ruleId)}</strong><br><small>${escapeHtml(f.title)}</small></td>
+      <td><code>${escapeHtml(f.cwe || "N/A")}</code></td>
       <td><code>${escapeHtml(f.file)}:${f.line}</code></td>
       <td><pre>${escapeHtml(f.snippet || "")}</pre></td>
       <td>${escapeHtml(f.remediation || "")}</td>
@@ -49,7 +51,7 @@ function generateHtmlReport(scanResult) {
       </div>
       <div class="score-card">
         <div>Readiness Score: <span class="score-val">${score}</span>/100 (${grade})</div>
-        <small>Critical: ${critical} | High: ${high} | Medium: ${medium}</small>
+        <small>Critical: ${critical} | High: ${high} | Medium: ${medium} | Low: ${low}</small>
       </div>
     </div>
     <table>
@@ -57,13 +59,14 @@ function generateHtmlReport(scanResult) {
         <tr>
           <th>Severity</th>
           <th>Rule & Issue</th>
+          <th>CWE</th>
           <th>Location</th>
           <th>Evidence Snippet</th>
           <th>Remediation Guidance</th>
         </tr>
       </thead>
       <tbody>
-        ${findingRows.length > 0 ? findingRows : '<tr><td colspan="5" style="text-align:center; padding: 2rem;">No security vulnerabilities identified. Repository is production-ready!</td></tr>'}
+        ${findingRows.length > 0 ? findingRows : '<tr><td colspan="6" style="text-align:center; padding: 2rem;">No security vulnerabilities identified. Repository is production-ready!</td></tr>'}
       </tbody>
     </table>
   </div>
