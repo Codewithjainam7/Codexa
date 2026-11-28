@@ -157,5 +157,9 @@
 | `CR-CICD-001` | CI/CD Pipeline Context Script Injection | CRITICAL | SECURITY | CWE-94 | Detects unescaped `${{ github.event... }}` context interpolations inside workflow `run:` shell steps. |
 | `CR-ARCH-002` | Architectural Layer Boundary Inversion | MEDIUM | QUALITY | CWE-1061 | Detects presentation Controllers bypassing domain Services to directly inject or invoke database Repositories/DAOs. |
 | `CR-THREAD-001` | ThreadLocal Context Leakage & Missing Cleanup | HIGH | SECURITY | CWE-404 | Detects ThreadLocal variables in thread-pooled web containers lacking guaranteed `.remove()` invocation inside finally blocks. |
+| `CR-SSRF-002` | Cloud Metadata IMDSv1 Exposure & Link-Local SSRF | CRITICAL | SECURITY | CWE-918 | Flags direct link-local cloud metadata references (`169.254.169.254`) and Terraform `http_tokens = "optional"` IMDSv1 exposures. |
+| `CR-S3-002` | Terraform S3 Bucket Missing Server-Side Encryption | HIGH | SECURITY | CWE-311 | Detects `aws_s3_bucket` resources lacking explicit KMS/AES256 `server_side_encryption_configuration` blocks. |
+| `CR-GHA-002` | Unpinned Third-Party GitHub Action (Mutable Tag) | HIGH | SECURITY | CWE-829 | Flags third-party GitHub Actions pinned to mutable tags (`@v2`, `@main`) rather than immutable 40-char commit SHAs. |
+| `CR-JWT-002` | Weak or Hardcoded JWT HMAC Signing Secret | CRITICAL | SECURITY | CWE-321 | Detects dictionary/hardcoded HMAC secret literals (`"secret"`, `"changeme"`) inside JWT token signing functions. |
 
 
