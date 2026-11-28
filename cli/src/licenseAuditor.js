@@ -25,6 +25,10 @@ class LicenseAuditor {
       return { type: "PERMISSIVE", risk: "LOW", copyleft: false };
     }
 
+    if (clean.includes(" OR ") && !clean.includes("GPL")) {
+      return { type: "PERMISSIVE_DUAL", risk: "LOW", copyleft: false };
+    }
+
     if (/^(LGPL-2\.1|LGPL-3\.0|MPL-2\.0|EPL-2\.0)$/i.test(clean)) {
       return { type: "WEAK_COPYLEFT", risk: "MEDIUM", copyleft: true };
     }
