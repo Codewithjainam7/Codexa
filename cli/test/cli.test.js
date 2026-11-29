@@ -619,3 +619,44 @@ test("WorkerPoolScanner, BlameEngine & JUnit Reporter: telemetry, ownership & XM
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test("IaC, Spring Actuator, K8s & Python SBOM: detect CR-IAM-002, CR-ACTUATOR-001, CR-K8S-003, CR-IAC-012 & PyPI deps", () => {
+  const { CycloneDxSbomGenerator } = require("../src/sbomGenerator");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-iac2-"));
+
+  fs.writeFileSync(path.join(tmpDir, "iam.tf"), `
+    resource "aws_iam_role_policy_attachment" "admin" {
+      policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+    }
+  `);
+  fs.writeFileSync(path.join(tmpDir, "application.properties"), `
+    management.endpoints.web.exposure.include=*
+  `);
+  fs.writeFileSync(path.join(tmpDir, "pod.yaml"), `
+    spec:
+      hostNetwork: true
+  `);
+  fs.writeFileSync(path.join(tmpDir, "Dockerfile"), `
+    FROM alpine:3.19
+    RUN curl -fsSL https://example.com/setup.sh | sh
+  `);
+  fs.writeFileSync(path.join(tmpDir, "requirements.txt"), `
+    # core web deps
+    fastapi==0.111.0
+    pydantic>=2.7.0
+  `);
+
+  const scanRes = scanProject(tmpDir);
+  const ids = new Set(scanRes.findings.map(f => f.ruleId));
+  assert(ids.has("CR-IAM-002"), "Expected CR-IAM-002 detection");
+  assert(ids.has("CR-ACTUATOR-001"), "Expected CR-ACTUATOR-001 detection");
+  assert(ids.has("CR-K8S-003"), "Expected CR-K8S-003 detection");
+  assert(ids.has("CR-IAC-012"), "Expected CR-IAC-012 detection");
+
+  const sbomGen = new CycloneDxSbomGenerator(tmpDir);
+  const pyBom = sbomGen.generateFromRequirementsTxt("sample-py");
+  assert.strictEqual(pyBom.components.length, 2);
+  assert(pyBom.components.some(c => c.name === "fastapi" && c.purl === "pkg:pypi/fastapi@0.111.0"));
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
