@@ -13,6 +13,7 @@ const { generateSarif } = require("../src/sarif");
 const { generateCsvReport } = require("../src/csvExporter");
 const { generateMarkdownReport } = require("../src/markdownReport");
 const { generateHtmlReport } = require("../src/htmlReport");
+const { generateJunitReport } = require("../src/junitReporter");
 const { runDoctor } = require("../src/doctor");
 const { startLspServer } = require("../src/lsp");
 const { RULES } = require("../src/rules");
@@ -36,7 +37,7 @@ function printHelp() {
   \x1b[38;2;16;185;129mhelp\x1b[0m                  Show this help manual
 
 \x1b[1mOPTIONS for 'scan':\x1b[0m
-  --format <fmt>        Output format: 'tui' (default), 'table', 'json', 'sarif', 'csv', 'markdown', 'html'
+  --format <fmt>        Output format: 'tui' (default), 'table', 'json', 'sarif', 'csv', 'markdown', 'html', 'junit'
   --fail-on <severity>  Exit with code 1 if findings meet or exceed severity:
                         'critical', 'high', 'medium', 'low'
   --output <file>       Write raw output to specified file path
@@ -102,6 +103,9 @@ async function handleScan(scanArgs) {
       score: result.metrics?.score ?? 100,
       grade: result.metrics?.grade ?? "A+"
     });
+    if (!outputFile) console.log(outputText);
+  } else if (format === "junit" || format === "xml") {
+    outputText = generateJunitReport(result);
     if (!outputFile) console.log(outputText);
   } else if (format === "table") {
     renderTable(result.findings);
