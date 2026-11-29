@@ -577,3 +577,45 @@ test("Precision Engine: eliminate false positives on comments, hardened parsers,
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test("WorkerPoolScanner, BlameEngine & JUnit Reporter: telemetry, ownership & XML output", async () => {
+  const { WorkerPoolScanner } = require("../src/workerPool");
+  const { BlameEngine } = require("../src/blame");
+  const { generateJunitReport } = require("../src/junitReporter");
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-wp-"));
+  const safeFile = path.join(tmpDir, "clean.js");
+  fs.writeFileSync(safeFile, "const sum = (a, b) => a + b;\n");
+  const ignoredDir = path.join(tmpDir, "node_modules");
+  fs.mkdirSync(ignoredDir);
+  const ignoredFile = path.join(ignoredDir, "lib.js");
+  fs.writeFileSync(ignoredFile, "eval(x);\n");
+
+  const pool = new WorkerPoolScanner(4);
+  const batch = await pool.scanBatch([safeFile, ignoredFile]);
+  assert.strictEqual(batch.filesScanned, 1);
+  assert.strictEqual(batch.skippedFiles, 1);
+  assert.strictEqual(batch.concurrency, 1);
+
+  const blame = new BlameEngine(tmpDir);
+  const summary = blame.summarizeByAuthor([
+    { severity: "HIGH", provenance: { author: "Alice", ageDays: 12 } },
+    { severity: "CRITICAL", provenance: { author: "Alice", ageDays: 45 } },
+    { severity: "LOW", provenance: { author: "Bob", ageDays: 3 } }
+  ]);
+  assert.strictEqual(summary.Alice.count, 2);
+  assert.strictEqual(summary.Alice.maxAgeDays, 45);
+  assert.strictEqual(summary.Bob.severities.LOW, 1);
+
+  const xml = generateJunitReport({
+    target: tmpDir,
+    metrics: { filesScanned: 2, scanDurationMs: 120 },
+    findings: [
+      { ruleId: "CR-SQL-001", severity: "CRITICAL", cwe: "CWE-89", title: "SQLi", description: "Unsafe <sql> & query", file: "A.java", line: 7, snippet: "x & y", remediation: "Use ? params" }
+    ]
+  });
+  assert(xml.includes('failures="1"'));
+  assert(xml.includes("Unsafe &lt;sql&gt; &amp; query"));
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
