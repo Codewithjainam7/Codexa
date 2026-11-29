@@ -4,6 +4,12 @@ All notable changes to the Codexa Code Security & Production Readiness Platform 
 
 ---
 
+## [3.6.1] - 2026-11-29
+### Engine Precision & Signal Hardening
+- **Lexical Comment & Docstring Stripping**: CLI `scanFile` pre-processes Python `#` / `"""`, JS/Java/Go/TS `//` & `/* */`, and YAML `#` comments prior to line matching, eliminating false positives on documentation or commented examples.
+- **SQL Variable-Flow & Sanitizer Awareness**: `CR-SQL-001` tracks SQL template variables across lines while exempting parameterized JDBC `PreparedStatement`, Hibernate `.setParameter`, JPA named parameters, and Python `cursor.execute(sql, params)`.
+- **Java AST Precision Guards**: Eliminated false positives across `InsecureRandomRule`, `HardcodedSecretRule`, `SqlInjectionRule`, `PathTraversalRule`, `WeakHashingRule`, and `MissingRateLimitRule`, plus sanitizer clearing in `TaintAnalysisEngine`.
+
 ## [3.6.0] - 2026-11-28
 
 ### 🛡️ Rule Catalog Expansion (70+ Rules) & Deep Telemetry
