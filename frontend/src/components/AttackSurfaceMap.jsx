@@ -7,6 +7,12 @@ import {
 export default function AttackSurfaceMap({ job, findings = [] }) {
   const [selectedLayerId, setSelectedLayerId] = useState('layer-api');
   const [selectedPinId, setSelectedPinId] = useState(null);
+  const [criticalHighOnly, setCriticalHighOnly] = useState(false);
+
+  const visibleFindings = useMemo(() => {
+    if (!criticalHighOnly) return findings;
+    return findings.filter(f => f.severity === 'CRITICAL' || f.severity === 'HIGH');
+  }, [findings, criticalHighOnly]);
 
   // Group findings into architectural layers
   const layers = useMemo(() => {
@@ -50,7 +56,7 @@ export default function AttackSurfaceMap({ job, findings = [] }) {
     ];
 
     return layerDefs.map(layer => {
-      const matchedFindings = findings.filter(layer.matches);
+      const matchedFindings = visibleFindings.filter(layer.matches);
       const criticalCount = matchedFindings.filter(f => f.severity === 'CRITICAL').length;
       const highCount = matchedFindings.filter(f => f.severity === 'HIGH').length;
 
@@ -62,7 +68,7 @@ export default function AttackSurfaceMap({ job, findings = [] }) {
         hasThreats: matchedFindings.length > 0
       };
     });
-  }, [findings]);
+  }, [visibleFindings]);
 
   const activeLayer = useMemo(() => {
     return layers.find(l => l.id === selectedLayerId) || layers[0];
@@ -84,9 +90,22 @@ export default function AttackSurfaceMap({ job, findings = [] }) {
               Visualizes ingress flows from external clients down to persistence layers, overlaying active AST vulnerability pins.
             </p>
           </div>
-          <span className="px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-purple-500/15 text-purple-400 border border-purple-500/30">
-            Threat Modeling Mode
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCriticalHighOnly(prev => !prev)}
+              className={`px-3 py-1 rounded-full text-[11px] font-mono font-bold border transition-all cursor-pointer ${
+                criticalHighOnly
+                  ? 'bg-rose-500/20 text-rose-400 border-rose-500/40'
+                  : 'bg-slate-800/60 text-slate-300 border-slate-700 hover:border-slate-500'
+              }`}
+            >
+              {criticalHighOnly ? 'Crit/High Only' : 'All Severities'}
+            </button>
+            <span className="px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-purple-500/15 text-purple-400 border border-purple-500/30">
+              Threat Modeling Mode
+            </span>
+          </div>
         </div>
       </div>
 
