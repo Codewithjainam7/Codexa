@@ -29,3 +29,16 @@ jobs:
         with:
           sarif_file: codexa.sarif
 ```
+
+## CLI Multi-Format CI Exports (SARIF, JUnit XML & CycloneDX)
+For standalone CI runners (GitHub Actions, Jenkins, GitLab CI), export findings and dependency inventories directly with the Codexa CLI:
+```bash
+# Generate OASIS SARIF v2.1.0 with parallel workers
+codexa scan . --workers 4 --format sarif --output codexa-results.sarif
+
+# Export JUnit XML test-suite report for Jenkins / GitLab JUnit views
+codexa scan . --format junit --output codexa-junit.xml --fail-on high
+
+# Export CycloneDX v1.5 SBOM from package.json or requirements.txt
+codexa sbom . --format cyclonedx --output bom.cdx.json
+```
