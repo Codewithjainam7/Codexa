@@ -162,4 +162,15 @@
 | `CR-GHA-002` | Unpinned Third-Party GitHub Action (Mutable Tag) | HIGH | SECURITY | CWE-829 | Flags third-party GitHub Actions pinned to mutable tags (`@v2`, `@main`) rather than immutable 40-char commit SHAs. |
 | `CR-JWT-002` | Weak or Hardcoded JWT HMAC Signing Secret | CRITICAL | SECURITY | CWE-321 | Detects dictionary/hardcoded HMAC secret literals (`"secret"`, `"changeme"`) inside JWT token signing functions. |
 
+---
+
+## 12. Cloud IAM, Runtime Telemetry & Supply Chain Hardening (v3.6.1)
+
+| Rule ID | Title | Severity | Category | CWE ID | Detection Target & Logic |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [`CR-IAM-002`](rules/CR-IAM-002.md) | Cloud IAM Administrator Policy Attachment | CRITICAL | SECURITY | CWE-269 | Flags Terraform and CloudFormation policies attaching `AdministratorAccess` or wildcard `"Resource": "*"`. |
+| [`CR-ACTUATOR-001`](rules/CR-ACTUATOR-001.md) | Spring Boot Actuator Wildcard Exposure | HIGH | SECURITY | CWE-215 | Detects `management.endpoints.web.exposure.include=*` in `.properties` and `application*.yml` configs. |
+| [`CR-K8S-003`](rules/CR-K8S-003.md) | Kubernetes Pod Host Namespace Escape Risk | HIGH | SECURITY | CWE-250 | Detects `hostNetwork: true`, `hostPID: true`, or `hostIPC: true` breaking container namespace isolation. |
+| [`CR-IAC-012`](rules/CR-IAC-012.md) | Unverified Remote Script Execution in Dockerfile | HIGH | SECURITY | CWE-494 | Flags Dockerfiles piping `curl` or `wget` directly into `sh`/`bash` without SHA-256 checksum validation. |
+
 
