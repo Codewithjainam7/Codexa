@@ -109,6 +109,29 @@ class BlameEngine {
       return fallback;
     }
   }
+
+  /**
+   * Aggregates annotated findings by commit author to highlight ownership hotspots.
+   * @param {Array} annotatedFindings Findings enriched by annotateFindings()
+   * @returns {Object} Map of author -> { count, maxAgeDays, severities }
+   */
+  summarizeByAuthor(annotatedFindings = []) {
+    const summary = {};
+    for (const finding of annotatedFindings) {
+      const prov = finding.provenance || { author: "Unattributed", ageDays: 0 };
+      const author = prov.author || "Unattributed";
+      if (!summary[author]) {
+        summary[author] = { count: 0, maxAgeDays: 0, severities: {} };
+      }
+      summary[author].count += 1;
+      if (typeof prov.ageDays === "number" && prov.ageDays > summary[author].maxAgeDays) {
+        summary[author].maxAgeDays = prov.ageDays;
+      }
+      const sev = finding.severity || "MEDIUM";
+      summary[author].severities[sev] = (summary[author].severities[sev] || 0) + 1;
+    }
+    return summary;
+  }
 }
 
 module.exports = {
