@@ -1,6 +1,7 @@
 /**
- * Codexa High-Throughput CLI File Scanner
- * Inspects files recursively against static analysis rules and software manifests.
+ * Codexa High-Throughput Context-Aware CLI File Scanner
+ * Inspects files recursively with lexical comment/docstring stripping,
+ * test/vendor filtering, file-level sanitizer context, and deduplication.
  */
 
 const fs = require("node:fs");
@@ -20,16 +21,43 @@ const IGNORED_DIRS = new Set([
   ".next",
   "vendor",
   "bin",
-  "obj"
+  "obj",
+  "coverage",
+  ".venv",
+  "venv",
+  "__pycache__",
+  "test",
+  "tests",
+  "__tests__",
+  "fixtures",
+  "fixture",
+  "mocks",
+  "mock",
+  "docs",
+  "documentation"
 ]);
 
 const IGNORED_FILES = new Set([
   "package-lock.json",
   "yarn.lock",
-  "pnpm-lock.yaml"
+  "pnpm-lock.yaml",
+  "cargo.lock",
+  "composer.lock",
+  "poetry.lock"
 ]);
 
-// Known dependency vulnerabilities for quick offline SBOM scanning
+const IGNORED_FILE_PATTERNS = [
+  /\.min\.(?:js|css)$/i,
+  /\.bundle\.js$/i,
+  /\.chunk\.js$/i,
+  /^vendor-/i,
+  /\.(?:test|spec)\.(?:js|jsx|ts|tsx|mjs|cjs|py)$/i,
+  /Test\.java$/i,
+  /_test\.(?:go|py)$/i,
+  /\.(?:md|markdown|txt|rst|adoc|map|png|jpg|jpeg|gif|svg|ico|woff2?|ttf|pdf|zip|jar|class)$/i
+];
+
+// Known dependency vulnerabilities for offline SBOM scanning
 const ADVISORIES = [
   { match: /log4j-core.*2\.(?:[0-9]|1[0-4]|1[5-6])\./, id: "CVE-2021-44228", severity: "CRITICAL", desc: "Log4j JNDI LDAP Remote Code Execution" },
   { match: /spring-beans.*5\.(?:2\.[0-9]|3\.[0-9]|3\.1[0-7])\./, id: "CVE-2022-22965", severity: "CRITICAL", desc: "Spring4Shell ClassLoader DataBinder RCE" },
@@ -37,11 +65,156 @@ const ADVISORIES = [
   { match: /lodash.*(?:3\.|4\.(?:[0-9]|1[0-6])\.)/, id: "CVE-2021-23337", severity: "HIGH", desc: "Lodash Prototype Pollution via template function" }
 ];
 
-function scanFile(filePath, rootDir = process.cwd()) {
+/**
+ * Strips single-line and multi-line comments while preserving exact 1:1 line numbers
+ * so commented-out examples, JSDoc blocks, and Python docstrings do not trigger false positives.
+ */
+function preprocessLines(lines, ext) {
+  const lowerExt = (ext || "").toLowerCase();
+  const isPython = lowerExt === ".py";
+  const isYamlOrHashLang = isPython || lowerExt === ".yml" || lowerExt === ".yaml" || lowerExt === ".rb" || lowerExt === ".conf" || lowerExt === "";
+  const isSql = lowerExt === ".sql";
+
+  const codeLines = new Array(lines.length);
+  let inBlockComment = false;
+  let pyTripleQuote = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i];
+    if (!line) {
+      codeLines[i] = "";
+      continue;
+    }
+
+    if (isPython) {
+      const trimmed = line.trim();
+      if (pyTripleQuote) {
+        if (trimmed.includes(pyTripleQuote)) {
+          pyTripleQuote = null;
+        }
+        codeLines[i] = "";
+        continue;
+      }
+      if (trimmed.startsWith('"""') || trimmed.startsWith("'''")) {
+        const marker = trimmed.startsWith('"""') ? '"""' : "'''";
+        const rest = trimmed.slice(3);
+        if (!rest.includes(marker)) {
+          pyTripleQuote = marker;
+        }
+        codeLines[i] = "";
+        continue;
+      }
+    }
+
+    if (!isYamlOrHashLang) {
+      let out = "";
+      let inSingle = false;
+      let inDouble = false;
+      let inBacktick = false;
+
+      for (let j = 0; j < line.length; j++) {
+        const ch = line[j];
+        const next = j + 1 < line.length ? line[j + 1] : "";
+
+        if (inBlockComment) {
+          if (ch === "*" && next === "/") {
+            inBlockComment = false;
+            j++;
+          }
+          continue;
+        }
+
+        if (!inSingle && !inDouble && !inBacktick) {
+          if (ch === "/" && next === "*") {
+            inBlockComment = true;
+            j++;
+            continue;
+          }
+          if (ch === "/" && next === "/") {
+            break;
+          }
+          if (isSql && ch === "-" && next === "-") {
+            break;
+          }
+        }
+
+        if (ch === "\\" && (inSingle || inDouble || inBacktick)) {
+          out += ch + next;
+          j++;
+          continue;
+        }
+        if (ch === "'" && !inDouble && !inBacktick) inSingle = !inSingle;
+        else if (ch === '"' && !inSingle && !inBacktick) inDouble = !inDouble;
+        else if (ch === "`" && !inSingle && !inDouble) inBacktick = !inBacktick;
+
+        out += ch;
+      }
+      codeLines[i] = out;
+    } else {
+      // Hash-comment languages (Python, YAML, Ruby, Dockerfile, Conf): strip full-line and unquoted trailing # comments
+      const trimmed = line.trim();
+      if (trimmed.startsWith("#")) {
+        codeLines[i] = "";
+      } else {
+        let out = "";
+        let inSingle = false;
+        let inDouble = false;
+        for (let j = 0; j < line.length; j++) {
+          const ch = line[j];
+          const next = j + 1 < line.length ? line[j + 1] : "";
+          if (ch === "\\" && (inSingle || inDouble)) {
+            out += ch + next;
+            j++;
+            continue;
+          }
+          if (ch === "'" && !inDouble) inSingle = !inSingle;
+          else if (ch === '"' && !inSingle) inDouble = !inDouble;
+          else if (ch === "#" && !inSingle && !inDouble && (j === 0 || /\s/.test(line[j - 1]))) {
+            break;
+          }
+          out += ch;
+        }
+        codeLines[i] = out;
+      }
+    }
+  }
+
+  return codeLines;
+}
+
+function shouldSkipPath(filePath, rootDir) {
+  const rel = path.relative(rootDir, filePath).replace(/\\/g, "/");
+  const base = path.basename(filePath);
+  if (IGNORED_FILES.has(base.toLowerCase())) return true;
+  if (IGNORED_FILE_PATTERNS.some(p => p.test(base))) return true;
+
+  // Exclude Codexa's own rule definitions, compiled static bundles, and test harness scripts
+  const lowerRel = rel.toLowerCase();
+  if (
+    lowerRel.includes("rules/") ||
+    lowerRel.includes("playgroundview") ||
+    lowerRel.endsWith("rules.js") ||
+    lowerRel.includes("static/assets/") ||
+    lowerRel.includes("resources/static/") ||
+    lowerRel.includes("public/assets/") ||
+    /^scripts\/test-/.test(lowerRel) ||
+    lowerRel.includes("/test-")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function scanFile(filePath, rootDir = process.cwd(), options = {}) {
   const ext = path.extname(filePath);
   const relativePath = path.relative(rootDir, filePath).replace(/\\/g, "/");
   const fileName = path.basename(filePath);
+  const baseUpper = fileName.toLowerCase();
   const findings = [];
+
+  if (!options.force && shouldSkipPath(filePath, rootDir)) {
+    return { findings, lineCount: 0 };
+  }
 
   let content;
   try {
@@ -51,16 +224,54 @@ function scanFile(filePath, rootDir = process.cwd()) {
   }
 
   const lines = content.split(/\r?\n/);
-  const rules = getRulesForExtension(ext);
+  const codeLines = preprocessLines(lines, ext);
+  const codeContent = codeLines.join("\n");
 
-  // 1. Static Rule Pattern Evaluation
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+  // Support extensionless Dockerfiles
+  const effectiveExt = baseUpper === "dockerfile" || baseUpper.startsWith("dockerfile.")
+    ? "dockerfile"
+    : ext;
+  const rules = getRulesForExtension(effectiveExt);
+
+  const seenKeys = new Set();
+
+  // 1. Static Rule Pattern Evaluation with File & Neighbor Context
+  for (let i = 0; i < codeLines.length; i++) {
+    const rawLine = lines[i];
+    const codeLine = codeLines[i];
     const lineNum = i + 1;
 
+    if (!codeLine || !codeLine.trim()) {
+      continue;
+    }
+
+    // Inline suppression support (// codexa-ignore CR-XXX)
+    const prevRaw = i > 0 ? lines[i - 1] : "";
+    const ctx = {
+      fileContent: content,
+      codeContent,
+      lines,
+      codeLines,
+      ext: effectiveExt,
+      fileName,
+      index: i
+    };
+
     for (const rule of rules) {
-      const match = rule.check(line, lineNum);
+      // Check inline ignore
+      const suppressRegex = new RegExp(`codexa-(?:ignore|disable)\\s+${rule.id}\\b`, "i");
+      if (suppressRegex.test(rawLine) || suppressRegex.test(prevRaw)) {
+        continue;
+      }
+
+      const match = rule.check(codeLine, lineNum, ctx);
       if (match) {
+        const dedupKey = `${relativePath}:${lineNum}:${rule.cwe}`;
+        if (seenKeys.has(dedupKey)) {
+          continue;
+        }
+        seenKeys.add(dedupKey);
+
         findings.push({
           ruleId: rule.id,
           title: rule.title,
@@ -69,7 +280,7 @@ function scanFile(filePath, rootDir = process.cwd()) {
           cwe: rule.cwe,
           file: relativePath,
           line: lineNum,
-          snippet: line.trim().slice(0, 120),
+          snippet: rawLine.trim().slice(0, 120),
           description: match.description,
           remediation: match.remediation
         });
@@ -77,7 +288,40 @@ function scanFile(filePath, rootDir = process.cwd()) {
     }
   }
 
-  // 2. Manifest Dependency Audit (pom.xml, package.json, requirements.txt)
+  // 2. Two-Line SQL Variable Taint Propagation Check (var query = "SELECT..." + x; executeQuery(query))
+  const taintedSqlVars = new Set();
+  const sqlVarAssignRegex = /(?:String|const|let|var)?\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(?:["'`](?:SELECT|INSERT|UPDATE|DELETE)\b[^"'`]*["'`]\s*\+|`(?:SELECT|INSERT|UPDATE|DELETE)\b[^`]*\$\{)/i;
+  const sqlSinkVarRegex = /(?:executeQuery|executeUpdate|createNativeQuery|cursor\.execute|db\.query|pool\.query)\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:,|\))/;
+
+  for (let i = 0; i < codeLines.length; i++) {
+    const cl = codeLines[i];
+    const assignMatch = cl.match(sqlVarAssignRegex);
+    if (assignMatch) {
+      taintedSqlVars.add(assignMatch[1]);
+    }
+    const sinkMatch = cl.match(sqlSinkVarRegex);
+    if (sinkMatch && taintedSqlVars.has(sinkMatch[1])) {
+      const lineNum = i + 1;
+      const dedupKey = `${relativePath}:${lineNum}:CWE-89`;
+      if (!seenKeys.has(dedupKey)) {
+        seenKeys.add(dedupKey);
+        findings.push({
+          ruleId: "CR-SQL-001",
+          title: "SQL Injection via Dynamic Variable Flow",
+          category: "SECURITY",
+          severity: "CRITICAL",
+          cwe: "CWE-89",
+          file: relativePath,
+          line: lineNum,
+          snippet: lines[i].trim().slice(0, 120),
+          description: `Tainted dynamic SQL variable '${sinkMatch[1]}' flows into query execution sink without parameterization.`,
+          remediation: "Use parameterized PreparedStatement placeholders ('?' or '$1') instead of building dynamic SQL strings."
+        });
+      }
+    }
+  }
+
+  // 3. Manifest Dependency Audit (pom.xml, package.json, requirements.txt)
   if (fileName === "pom.xml" || fileName === "package.json" || fileName === "requirements.txt") {
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
@@ -139,11 +383,12 @@ function walkDirectory(dir, fileList = []) {
   for (const entry of entries) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (!IGNORED_DIRS.has(entry.name)) {
+      if (!IGNORED_DIRS.has(entry.name.toLowerCase())) {
         walkDirectory(fullPath, fileList);
       }
     } else if (entry.isFile()) {
-      if (!IGNORED_FILES.has(entry.name)) {
+      const lower = entry.name.toLowerCase();
+      if (!IGNORED_FILES.has(lower) && !IGNORED_FILE_PATTERNS.some(p => p.test(entry.name))) {
         fileList.push(fullPath);
       }
     }
@@ -205,7 +450,7 @@ function scanProject(targetPath) {
   let totalLines = 0;
 
   for (const file of filesToScan) {
-    const { findings, lineCount } = scanFile(file, rootDir);
+    const { findings, lineCount } = scanFile(file, rootDir, { force: !isDirectory });
     totalLines += lineCount;
     allFindings.push(...findings);
   }
@@ -226,5 +471,6 @@ function scanProject(targetPath) {
 module.exports = {
   scanProject,
   scanFile,
-  calculateReadinessScore
+  calculateReadinessScore,
+  preprocessLines
 };

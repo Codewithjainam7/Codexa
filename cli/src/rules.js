@@ -1,7 +1,41 @@
 /**
- * Codexa Static Analysis Rules Catalog for CLI & LSP
- * Mapped to OWASP Top 10 (2021) and CWE Standards.
+ * Codexa High-Precision Static Analysis Rules Catalog for CLI & LSP
+ * Context-aware pattern & data-flow rules mapped to OWASP Top 10 (2021) and CWE.
  */
+
+function isStaticStringConcatOnly(expr) {
+  // Matches simple concatenation of pure quoted string literals e.g. "SELECT a " + "FROM b"
+  const parts = expr.split(/\s*\+\s*/);
+  if (parts.length < 2) return false;
+  return parts.every(p => /^["'][^"']*["']\s*;?$/.test(p.trim()));
+}
+
+function isPlaceholderValue(val) {
+  if (!val) return true;
+  const lower = val.trim().toLowerCase();
+  if (
+    lower.includes("placeholder") ||
+    lower.includes("example") ||
+    lower.includes("your_") ||
+    lower.includes("change_me") ||
+    lower.includes("changeme") ||
+    lower.includes("dummy") ||
+    lower.includes("mock") ||
+    lower.includes("sample") ||
+    lower.includes("test") ||
+    lower === "password" ||
+    lower === "secret" ||
+    lower === "12345678" ||
+    lower.startsWith("http://") ||
+    lower.startsWith("https://") ||
+    lower.startsWith("<")
+  ) {
+    return true;
+  }
+  // Low character diversity (e.g. "aaaaaaaaaaaaaaaa" or "****************")
+  const uniqueChars = new Set(lower).size;
+  return uniqueChars < 4;
+}
 
 const RULES = [
   {
@@ -12,12 +46,31 @@ const RULES = [
     cwe: "CWE-89",
     fileExtensions: [".java", ".py", ".js", ".ts", ".go"],
     check: (line, lineNum) => {
-      const sqlPattern = /(?:SELECT|INSERT|UPDATE|DELETE|FROM|WHERE)\s+.*(?:\+|%s|\${|f"|`.*\$\{)/i;
-      const executePattern = /(?:executeQuery|executeUpdate|execute|cursor\.execute|db\.query)\s*\(/;
-      if (sqlPattern.test(line) || (executePattern.test(line) && line.includes("+"))) {
+      // Never trigger on loggers, throws, or regex pattern declarations
+      if (/(?:console\.|logger\.|log\.|throw\s+new\s+|Pattern\.compile|String\.format\("[^"]*\[L%d\])/.test(line)) {
+        return null;
+      }
+
+      // 1. Concrete SQL statement clause (distinguishes real SQL queries from English prose like "Select user from list")
+      const strictSelectRegex = /(?:["'`]|f["'])\s*(?:SELECT\s+\*\s+FROM\s+\w+|SELECT\s+[\w*,.\s()]+\s+FROM\s+\w+\s+(?:WHERE|INNER\s+JOIN|LEFT\s+JOIN|RIGHT\s+JOIN|JOIN|ORDER\s+BY|GROUP\s+BY|HAVING|LIMIT)\b|(?-i:SELECT)\s+[\w*,.\s()]+\s+(?-i:FROM)\s+\w+|INSERT\s+INTO\s+\w+\s*(?:\(|VALUES|SET)|UPDATE\s+\w+\s+SET\s+\w+\s*=|DELETE\s+FROM\s+\w+\s+WHERE\b)/i;
+      const hasDynamicInterp = /(?:\+\s*[a-zA-Z_$][\w.]*|%s|\$\{[^}]+\}|f["'][^"']*\{[^}]+\}|\.format\s*\()/;
+      const executePattern = /(?:executeQuery|executeUpdate|createNativeQuery|cursor\.execute|db\.query|pool\.query|knex\.raw)\s*\(/;
+
+      if (strictSelectRegex.test(line) && hasDynamicInterp.test(line)) {
+        // Skip pure static literal SQL string breaking across lines: "SELECT * FROM users " + "WHERE active = 1"
+        if (!/\$\{|%s|f["']|\.format\s*\(/.test(line) && isStaticStringConcatOnly(line.split(/=/).pop() || line)) {
+          return null;
+        }
         return {
-          description: "Detected dynamic string concatenation in SQL statement constructing unparameterized query.",
-          remediation: "Replace dynamic string concatenation with parameterized PreparedStatement or ORM query binding."
+          description: "Detected dynamic string concatenation or interpolation inside SQL query construction.",
+          remediation: "Replace dynamic string concatenation with parameterized PreparedStatement ('?') or ORM query binding."
+        };
+      }
+
+      if (executePattern.test(line) && /\+\s*[a-zA-Z_$][\w.]*|\$\{/.test(line)) {
+        return {
+          description: "Detected dynamic expression passed directly into SQL query execution sink.",
+          remediation: "Use parameterized query bindings instead of concatenating variables into SQL execution calls."
         };
       }
       return null;
@@ -31,18 +84,26 @@ const RULES = [
     cwe: "CWE-78",
     fileExtensions: [".java", ".py", ".js", ".ts", ".go"],
     check: (line, lineNum) => {
+      // Static literal commands like execSync("git status") or Runtime.getRuntime().exec("ls") are low-risk unless dynamic input is interpolated
+      const dynamicArg = /(?:\+|`\s*[^`]*\$\{|\(\s*[a-zA-Z_$][\w.]*\s*(?:,|\))|f["'][^"']*\{|%\s*(?:\(|[a-zA-Z_]))/;
       const patterns = [
         /Runtime\.getRuntime\(\)\.exec\s*\(/,
-        /ProcessBuilder\s*\([^)]*\+/,
+        /new\s+ProcessBuilder\s*\([^)]*\+/,
         /child_process\.(?:exec|execSync)\s*\(/,
         /os\.system\s*\(/,
         /subprocess\.(?:call|Popen|run)\s*\([^)]*shell\s*=\s*True/
       ];
-      if (patterns.some(p => p.test(line))) {
-        return {
-          description: "Direct invocation of operating system shell with dynamic arguments can lead to arbitrary code execution.",
-          remediation: "Use structured argument arrays without invoking an underlying system shell, and validate input against strict whitelists."
-        };
+
+      for (const p of patterns) {
+        if (p.test(line)) {
+          // For exec/execSync/os.system/Runtime.exec, suppress pure static string constants e.g. execSync("git status")
+          if (/shell\s*=\s*True/.test(line) || /\+/.test(line) || dynamicArg.test(line.replace(/^[^(]*\(/, "("))) {
+            return {
+              description: "Invocation of OS command shell with dynamic or untrusted arguments enables arbitrary command execution.",
+              remediation: "Use structured argument arrays (execFile / spawn / shell=False) without shell interpolation."
+            };
+          }
+        }
       }
       return null;
     }
@@ -55,14 +116,23 @@ const RULES = [
     cwe: "CWE-798",
     fileExtensions: [".java", ".py", ".js", ".ts", ".go", ".json", ".yml", ".yaml", ".env"],
     check: (line, lineNum) => {
-      // Avoid matching template variables or examples
-      if (line.includes("YOUR_") || line.includes("EXAMPLE") || line.includes("process.env")) {
+      if (
+        line.includes("YOUR_") ||
+        line.includes("EXAMPLE") ||
+        line.includes("process.env") ||
+        line.includes("import.meta.env") ||
+        line.includes("os.getenv") ||
+        line.includes("os.environ") ||
+        line.includes("System.getenv") ||
+        line.includes("@Value") ||
+        line.includes("Pattern.compile")
+      ) {
         return null;
       }
-      const awsRegex = /(?:AKIA|ASIA)[0-9A-Z]{16}/;
-      const genericSecretRegex = /(?:password|secret|api_key|apikey|private_key|token)\s*[:=]\s*["']([A-Za-z0-9_\-.~+/=]{16,})["']/i;
-      const jwtRegex = /eyJ[A-Za-z0-9-_=]+\.[A-Za-z0-9-_=]+\.?[A-Za-z0-9-_.+/=]*/;
-      const cloudTokenRegex = /(?:sk-proj-[A-Za-z0-9_\-]{32,}|sk-ant-[A-Za-z0-9_\-]{32,}|AIzaSy[A-Za-z0-9_\-]{33}|(?:sk|rk)_live_[A-Za-z0-9]{24,}|xox[baprs]-[A-Za-z0-9\-]{20,}|ghp_[A-Za-z0-9]{36})/;
+      const awsRegex = /(?<![A-Z0-9])(?:AKIA|ASIA)[0-9A-Z]{16,20}(?![A-Z0-9])/;
+      const genericSecretRegex = /(?:password|secret|api_key|apikey|private_key|auth_token|access_token)\s*[:=]\s*["']([A-Za-z0-9_\-.~+/=]{16,})["']/i;
+      const jwtRegex = /eyJ[A-Za-z0-9\-_=]{10,}\.[A-Za-z0-9\-_=]{10,}\.[A-Za-z0-9\-_.+/=]{10,}/;
+      const cloudTokenRegex = /(?:sk-proj-[A-Za-z0-9_\-]{32,}|sk-ant-[A-Za-z0-9_\-]{32,}|AIzaSy[A-Za-z0-9_\-]{33}|(?:sk|rk)_live_[A-Za-z0-9]{24,}|xox[baprs]-[A-Za-z0-9\-]{20,}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{50,})/;
 
       if (cloudTokenRegex.test(line)) {
         return {
@@ -70,14 +140,14 @@ const RULES = [
           remediation: "Immediately revoke exposed token and migrate to environment variables or Cloud Secrets Manager."
         };
       }
-
       if (awsRegex.test(line)) {
         return {
           description: "Detected hardcoded AWS Access Key ID.",
           remediation: "Extract AWS credentials into environment variables, AWS Secrets Manager, or IAM instance roles."
         };
       }
-      if (genericSecretRegex.test(line)) {
+      const genericMatch = line.match(genericSecretRegex);
+      if (genericMatch && !isPlaceholderValue(genericMatch[1])) {
         return {
           description: "Detected plaintext secret assignment in source code.",
           remediation: "Externalize sensitive credentials into an environment configuration or a secure secret vault."
@@ -99,16 +169,21 @@ const RULES = [
     severity: "HIGH",
     cwe: "CWE-22",
     fileExtensions: [".java", ".py", ".js", ".ts", ".go"],
-    check: (line, lineNum) => {
+    check: (line, lineNum, ctx) => {
       const patterns = [
-        /new\s+File\s*\([^)]*(?:req|param|path|input)/i,
-        /fs\.(?:readFile|readFileSync|createReadStream)\s*\([^)]*(?:req|param|query)/i,
-        /open\s*\([^)]*(?:request|params|user_input)/i
+        /new\s+File\s*\([^)]*(?:req\.|request\.|params\.|query\.|userInput|\+)/i,
+        /fs\.(?:readFile|readFileSync|createReadStream|writeFileSync)\s*\([^)]*(?:req\.|params\.|query\.|\+)/i,
+        /\bopen\s*\([^)]*(?:request\.|params\.|user_input|\+)/i
       ];
       if (patterns.some(p => p.test(line))) {
+        // Suppress if file performs canonical containment check near the sink
+        const content = ctx?.codeContent || "";
+        if ((content.includes(".normalize(") || content.includes("path.resolve(")) && content.includes(".startsWith(")) {
+          return null;
+        }
         return {
           description: "Unsanitized user input utilized in file system path resolution allows directory traversal (`../`).",
-          remediation: "Validate paths against a normalized canonical base directory with `path.resolve()` or `Path.normalize()`."
+          remediation: "Validate paths against a normalized canonical base directory with `path.resolve()` and verify `.startsWith(baseDir)`."
         };
       }
       return null;
@@ -116,22 +191,20 @@ const RULES = [
   },
   {
     id: "CR-DESER-001",
-    title: "Insecure Object Deserialization",
+    title: "Insecure Java Object Deserialization",
     category: "SECURITY",
     severity: "CRITICAL",
     cwe: "CWE-502",
-    fileExtensions: [".java", ".py"],
-    check: (line, lineNum) => {
-      const patterns = [
-        /new\s+ObjectInputStream\s*\(/,
-        /\.readObject\s*\(\)/,
-        /pickle\.loads\s*\(/,
-        /yaml\.load\s*\([^,)]*\)(?!\s*,\s*Loader\s*=\s*SafeLoader)/
-      ];
-      if (patterns.some(p => p.test(line))) {
+    fileExtensions: [".java"],
+    check: (line, lineNum, ctx) => {
+      if (/new\s+ObjectInputStream\s*\(|\.readObject\s*\(\)|new\s+XMLDecoder\s*\(/.test(line)) {
+        const content = ctx?.codeContent || "";
+        if (content.includes("setObjectInputFilter") || content.includes("ObjectInputFilter")) {
+          return null;
+        }
         return {
-          description: "Deserialization of untrusted byte streams can lead to arbitrary remote code execution via gadget chains.",
-          remediation: "Use safe data serialization formats such as JSON or Protocol Buffers, or enforce ObjectInputFilter / yaml.SafeLoader."
+          description: "Deserialization of untrusted Java object streams without ObjectInputFilter permits Remote Code Execution.",
+          remediation: "Configure ObjectInputFilter allowlists or serialize using JSON / Protocol Buffers."
         };
       }
       return null;
@@ -145,7 +218,7 @@ const RULES = [
     cwe: "CWE-327",
     fileExtensions: [".java", ".py", ".js", ".ts", ".go"],
     check: (line, lineNum) => {
-      const weakAlgPattern = /(?:getInstance\s*\(\s*["'](?:MD5|SHA-1|DES|RC4)["']|hashlib\.(?:md5|sha1)\s*\(|crypto\.createHash\s*\(\s*["'](?:md5|sha1)["'])/i;
+      const weakAlgPattern = /(?:Cipher\.getInstance\s*\(\s*["'](?:DES|DESede|RC4)|MessageDigest\.getInstance\s*\(\s*["'](?:MD5|SHA-1|MD2)["']|hashlib\.(?:md5|sha1)\s*\(|crypto\.createHash\s*\(\s*["'](?:md5|sha1)["'])/i;
       if (weakAlgPattern.test(line)) {
         return {
           description: "Detected use of collision-vulnerable or deprecated cryptographic algorithm (MD5/SHA-1/DES/RC4).",
@@ -168,10 +241,11 @@ const RULES = [
         /Math\.random\s*\(\)/,
         /random\.random\s*\(/
       ];
-      if (patterns.some(p => p.test(line)) && (line.includes("token") || line.includes("key") || line.includes("salt") || line.includes("auth"))) {
+      const secContext = /\b(?:token|secret|salt|auth|otp|pin|nonce|session|apiKey|password|resetCode)\b/i;
+      if (patterns.some(p => p.test(line)) && secContext.test(line)) {
         return {
-          description: "Standard PRNG used in security-sensitive context (tokens/keys/salts) is predictable.",
-          remediation: "Use a cryptographically secure pseudorandom number generator (CSPRNG) such as java.security.SecureRandom or crypto.randomBytes()."
+          description: "Standard PRNG used in security-sensitive context (tokens/OTPs/salts) is predictable.",
+          remediation: "Use a CSPRNG such as java.security.SecureRandom, Python secrets, or Node crypto.randomBytes()."
         };
       }
       return null;
@@ -185,10 +259,10 @@ const RULES = [
     cwe: "CWE-942",
     fileExtensions: [".java", ".js", ".ts", ".py"],
     check: (line, lineNum) => {
-      if (/allowedOrigins\s*=\s*["']\*["']/.test(line) || /origin\s*:\s*["']\*["']/.test(line) || /cors\(.*origin:\s*["']\*["']\)/i.test(line)) {
+      if (/allowedOrigins\s*\(\s*["']\*["']|allowedOrigins\s*=\s*["']\*["']|cors\(\s*\{\s*origin\s*:\s*["']\*["']/i.test(line)) {
         return {
           description: "Wildcard Access-Control-Allow-Origin ('*') allows any unauthorized third-party origin to interact with the API.",
-          remediation: "Restrict allowed origins to an explicit, authenticated domain whitelist."
+          remediation: "Restrict allowed origins to an explicit, authenticated domain allowlist."
         };
       }
       return null;
@@ -202,10 +276,13 @@ const RULES = [
     cwe: "CWE-390",
     fileExtensions: [".java", ".js", ".ts", ".py"],
     check: (line, lineNum) => {
-      if (/catch\s*\([^)]*\)\s*\{\s*\}/.test(line) || /except\s*(?:Exception)?\s*:\s*pass/.test(line)) {
+      if (/\b(?:ignored|expected)\b/i.test(line) || /catch\s*\(\s*_[a-zA-Z0-9_]*\s*\)/.test(line)) {
+        return null;
+      }
+      if (/catch\s*\([^)]*\)\s*\{\s*\}|except\s*(?:Exception)?\s*:\s*pass\b/.test(line)) {
         return {
-          description: "Empty catch/except block silently swallows exceptions, masking failures and complicating diagnostic triage.",
-          remediation: "Log the exception with full stack trace or propagate it wrapped in a domain exception."
+          description: "Empty catch/except block silently swallows exceptions, masking runtime failures.",
+          remediation: "Log the exception with context or propagate a structured domain exception."
         };
       }
       return null;
@@ -218,17 +295,26 @@ const RULES = [
     severity: "HIGH",
     cwe: "CWE-611",
     fileExtensions: [".java", ".py", ".js", ".ts"],
-    check: (line, lineNum) => {
+    check: (line, lineNum, ctx) => {
       const patterns = [
         /(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|TransformerFactory)\.newInstance\s*\(\)/,
-        /etree\.parse\s*\(/,
-        /xml\.etree\.ElementTree\.parse\s*\(/,
+        /(?:xml\.etree\.ElementTree|lxml\.etree)\.parse\s*\(/,
         /xml2js\.parseString\s*\(/
       ];
       if (patterns.some(p => p.test(line))) {
+        const content = ctx?.codeContent || "";
+        if (
+          content.includes("disallow-doctype-decl") ||
+          content.includes("FEATURE_SECURE_PROCESSING") ||
+          content.includes("external-general-entities") ||
+          content.includes("ACCESS_EXTERNAL_DTD") ||
+          content.includes("defusedxml")
+        ) {
+          return null;
+        }
         return {
-          description: "XML parser initialized without explicitly disabling DOCTYPE declarations or external entity resolution (XXE).",
-          remediation: "Set feature 'http://apache.org/xml/features/disallow-doctype-decl' to true or configure secure parser features."
+          description: "XML parser initialized without disabling DOCTYPE declarations or external entity resolution (XXE).",
+          remediation: "Set feature 'http://apache.org/xml/features/disallow-doctype-decl' to true or use defusedxml."
         };
       }
       return null;
@@ -243,16 +329,14 @@ const RULES = [
     fileExtensions: [".java", ".py", ".js", ".ts"],
     check: (line, lineNum) => {
       const patterns = [
-        /(?:render_template_string|Template|jinja2\.Template)\s*\([^)]*(?:\+|req|param|input)/,
-        /nunjucks\.renderString\s*\([^)]*(?:\+|req|param|input)/,
-        /handlebars\.compile\s*\([^)]*(?:\+|req|param|input)/,
-        /pug\.compile\s*\([^)]*(?:\+|req|param|input)/,
+        /(?:render_template_string|jinja2\.Template)\s*\([^)]*(?:\+|req|param|input|f["'])/,
+        /(?:nunjucks\.renderString|handlebars\.compile|pug\.compile|ejs\.render)\s*\([^)]*(?:\+|req\.|param|input)/,
         /cfg\.getTemplate\s*\([^)]*\+/
       ];
       if (patterns.some(p => p.test(line))) {
         return {
-          description: "Dynamic string concatenation in template rendering leads to Server-Side Template Injection (SSTI) and Remote Code Execution.",
-          remediation: "Load static template files and pass dynamic user parameters exclusively through isolated template data models."
+          description: "Dynamic user input concatenated into template string enables Server-Side Template Injection (RCE).",
+          remediation: "Load static template files and pass dynamic user parameters exclusively through isolated context objects."
         };
       }
       return null;
@@ -268,15 +352,14 @@ const RULES = [
     check: (line, lineNum) => {
       const patterns = [
         /parseClaimsJwt\s*\(/,
-        /jwt\.decode\s*\([^,)]*\)(?!\s*,\s*verify\s*=\s*True)/,
-        /verify\s*:\s*false/i,
-        /verify_signature\s*=\s*False/i,
-        /algorithms\s*:\s*\[.*['"]none['"].*\]/i
+        /jwt\.decode\s*\([^)]*(?:verify\s*:\s*false|verify_signature\s*=\s*False|complete\s*:\s*true)/i,
+        /options\s*=\s*\{[^}]*verify_signature["']?\s*:\s*False/i,
+        /algorithms\s*:\s*\[[^\]]*['"]none['"][^\]]*\]/i
       ];
       if (patterns.some(p => p.test(line))) {
         return {
           description: "Detected disabled JWT signature verification or acceptance of the insecure 'none' algorithm.",
-          remediation: "Enforce cryptographic signature validation and specify whitelist algorithms (e.g. RS256, HS256)."
+          remediation: "Enforce cryptographic signature validation with jwt.verify() and explicit algorithm allowlists (RS256/HS256)."
         };
       }
       return null;
@@ -290,11 +373,20 @@ const RULES = [
     cwe: "CWE-1333",
     fileExtensions: [".java", ".py", ".js", ".ts", ".go"],
     check: (line, lineNum) => {
-      const redosRegex = /(?:\([^)]+[+*]\)[+*]|\([^)]+\|[^)]+\)[+*]|(?:\\[a-zA-Z]|\.)[+*][+*])/;
-      if (redosRegex.test(line) && (line.includes("RegExp") || line.includes("compile") || line.includes("match") || line.includes("/"))) {
+      // Extract only actual regex constructors or regex literals (ignoring URLs like https:// or markdown)
+      const nestedQuantifier = /\([^()]*[+*][^()]*\)(?:[+*]|\{\d+,\})/;
+      const ctorMatch = line.match(/(?:new\s+RegExp|RegExp|Pattern\.compile|re\.compile)\s*\(\s*r?["']([^"']+)["']/);
+      if (ctorMatch && nestedQuantifier.test(ctorMatch[1])) {
         return {
-          description: "Catastrophic backtracking regular expression containing nested quantifiers risks freezing the process thread (ReDoS).",
-          remediation: "Refactor regex with atomic grouping or possessive quantifiers, and clamp input length prior to regex evaluation."
+          description: "Catastrophic backtracking regular expression with nested quantifiers risks thread exhaustion (ReDoS).",
+          remediation: "Eliminate nested quantifiers, use atomic grouping or non-backtracking patterns, and bound input length."
+        };
+      }
+      const litMatch = line.match(/(?:^|[=:(,!\s])\/(?!\/|\*)([^/\n]+)\/[gimsuy]*/);
+      if (litMatch && nestedQuantifier.test(litMatch[1])) {
+        return {
+          description: "Catastrophic backtracking regular expression literal with nested quantifiers risks thread exhaustion (ReDoS).",
+          remediation: "Eliminate nested quantifiers and clamp input length prior to regex matching."
         };
       }
       return null;
@@ -307,12 +399,20 @@ const RULES = [
     severity: "HIGH",
     cwe: "CWE-306",
     fileExtensions: [".js", ".ts", ".jsx", ".tsx"],
-    check: (line, lineNum) => {
-      if (line.includes("'use server'") || line.includes('"use server"')) {
-        return {
-          description: "Next.js 'use server' action declared. Ensure all exported server actions strictly enforce caller session checks (auth() / getServerSession()).",
-          remediation: "Wrap server action execution with an authentication guard and validate request parameters with Zod schema parsing."
-        };
+    check: (line, lineNum, ctx) => {
+      const trimmed = line.trim();
+      if (trimmed === "'use server';" || trimmed === '"use server";' || trimmed === "'use server'" || trimmed === '"use server"') {
+        const content = ctx?.codeContent || "";
+        // Skip false alarms if caller verifies session/authentication inside the server action file
+        if (/(?:auth\s*\(|getServerSession|getSession|verifySession|currentUser|auth\.getUser|requireAuth)/i.test(content)) {
+          return null;
+        }
+        if (/export\s+async\s+function\s+/i.test(content)) {
+          return {
+            description: "Next.js 'use server' file exports Server Actions without visible caller authentication checks.",
+            remediation: "Verify user session with auth() / getServerSession() inside every exported Server Action and validate inputs via Zod."
+          };
+        }
       }
       return null;
     }
@@ -325,10 +425,10 @@ const RULES = [
     cwe: "CWE-732",
     fileExtensions: [".tf", ".json", ".yml", ".yaml"],
     check: (line, lineNum) => {
-      if (/(?:["']Action["']\s*:\s*(?:\[\s*["']\*["']\s*\]|["']\*["'])|action\s*=\s*\[?["']\*["']\]?)/i.test(line)) {
+      if (/(?:["']Action["']\s*:\s*(?:\[\s*["']\*["']\s*\]|["']\*["'])|actions\s*=\s*\[\s*["']\*["']\s*\])/i.test(line)) {
         return {
           description: "IAM policy grants wildcard permissions ('*'), violating the principle of least privilege.",
-          remediation: "Scope IAM actions to specific API operations required by the service."
+          remediation: "Scope IAM actions to explicit minimal API operations required by the service."
         };
       }
       return null;
@@ -342,10 +442,10 @@ const RULES = [
     cwe: "CWE-284",
     fileExtensions: [".tf", ".json", ".yml", ".yaml"],
     check: (line, lineNum) => {
-      if (/(?:acl\s*=\s*["']public-read["']|block_public_acls\s*=\s*false)/i.test(line)) {
+      if (/(?:acl\s*=\s*["']public-read(?:-write)?["']|block_public_acls\s*=\s*false)/i.test(line)) {
         return {
           description: "Storage bucket configured with public-read permissions or disabled S3 block public access.",
-          remediation: "Enforce aws_s3_bucket_public_access_block with all block flags set to true."
+          remediation: "Enforce aws_s3_bucket_public_access_block with all public-access block flags set to true."
         };
       }
       return null;
@@ -365,8 +465,8 @@ const RULES = [
       ];
       if (patterns.some(p => p.test(line))) {
         return {
-          description: "Autonomous AI Agent binds LLM completion outputs directly into operating system shells or execution REPLs without human approval.",
-          remediation: "Require Human-in-the-Loop (HITL) approval gates before tool invocation and sandbox execution in ephemeral micro-containers."
+          description: "Autonomous AI Agent binds LLM outputs directly into OS shells or REPLs without human confirmation.",
+          remediation: "Enforce Human-in-the-Loop (HITL) approval gates and isolate tool execution in ephemeral sandboxes."
         };
       }
       return null;
@@ -382,7 +482,7 @@ const RULES = [
     check: (line, lineNum) => {
       if (/(?:AES\/ECB|DES\/ECB|Blowfish\/ECB)/i.test(line)) {
         return {
-          description: "Detected use of ECB cipher mode which preserves plaintext data patterns across blocks.",
+          description: "Detected ECB cipher mode which leaks plaintext block patterns.",
           remediation: "Upgrade to AES-GCM (AES/GCM/NoPadding) authenticated encryption with fresh random IV."
         };
       }
@@ -402,17 +502,21 @@ const RULES = [
     severity: "HIGH",
     cwe: "CWE-770",
     fileExtensions: [".js", ".ts", ".java", ".py"],
-    check: (line, lineNum) => {
-      if (/(?:ApolloServer|createYoga|graphqlHTTP)\s*\(/.test(line)) {
+    check: (line, lineNum, ctx) => {
+      if (/new\s+(?:ApolloServer)\s*\(|(?:createYoga|graphqlHTTP)\s*\(/.test(line)) {
+        const content = ctx?.codeContent || "";
+        if (/(?:depthLimit|maxQueryDepth|queryComplexity|validationRules)/i.test(content)) {
+          return null;
+        }
         return {
-          description: "GraphQL server declared. Ensure query depth limiting (graphql-depth-limit) is configured to prevent recursive query DoS.",
-          remediation: "Add validationRules: [depthLimit(6)] and disable schema introspection in production."
+          description: "GraphQL server initialized without query depth limiting, risking recursive query DoS.",
+          remediation: "Add validationRules: [depthLimit(6)] and disable introspection in production."
         };
       }
-      if (/introspection\s*:\s*true/i.test(line)) {
+      if (/introspection\s*:\s*true\b/i.test(line) && !line.includes("!==")) {
         return {
-          description: "GraphQL introspection enabled. Disclose entire internal API schema to unauthenticated clients.",
-          remediation: "Disable introspection in production (e.g. process.env.NODE_ENV !== 'production')."
+          description: "GraphQL introspection explicitly enabled, exposing full internal schema to clients.",
+          remediation: "Set introspection: process.env.NODE_ENV !== 'production'."
         };
       }
       return null;
@@ -426,9 +530,9 @@ const RULES = [
     cwe: "CWE-1385",
     fileExtensions: [".js", ".ts", ".java", ".go"],
     check: (line, lineNum) => {
-      if (/(?:setAllowedOrigins\s*\(\s*["']\*["']\)|origin\s*:\s*["']\*["']|checkOrigin\s*=\s*nil)/i.test(line)) {
+      if (/(?:setAllowedOrigins\s*\(\s*["']\*["']\)|checkOrigin\s*:\s*func\([^)]*\)\s*bool\s*\{\s*return\s+true)/i.test(line)) {
         return {
-          description: "WebSocket connection allows wildcard origin ('*'), exposing users to Cross-Site WebSocket Hijacking (CSWSH).",
+          description: "WebSocket connection accepts wildcard or unverified origins, exposing users to CSWSH.",
           remediation: "Validate the incoming Origin header against an explicit domain allowlist during handshake."
         };
       }
@@ -443,7 +547,7 @@ const RULES = [
     cwe: "CWE-319",
     fileExtensions: [".java", ".go", ".py", ".ts"],
     check: (line, lineNum) => {
-      if (/(?:\.usePlaintext\s*\(\)|insecure\.NewCredentials\(\))/i.test(line)) {
+      if (/(?:\.usePlaintext\s*\(\)|insecure\.NewCredentials\(\))/.test(line)) {
         return {
           description: "gRPC channel configured without TLS encryption (usePlaintext / insecure credentials).",
           remediation: "Enforce TLS channel credentials or Mutual TLS (mTLS) for all gRPC communications."
@@ -460,10 +564,10 @@ const RULES = [
     cwe: "CWE-94",
     fileExtensions: [".java", ".js", ".ts", ".py"],
     check: (line, lineNum) => {
-      if (/(?:redis|jedis|client)\.(?:eval|evalsha)\s*\([^)]*(?:\+|`.*\$\{)/i.test(line)) {
+      if (/(?:redis|jedis|client)\.(?:eval|evalsha)\s*\([^)]*(?:\+\s*[a-zA-Z_$]|`[^`]*\$\{)/i.test(line)) {
         return {
-          description: "Dynamic string concatenation in Redis eval() enables Lua injection and cache poisoning.",
-          remediation: "Pass variables via dedicated KEYS and ARGV argument arrays instead of string concatenation."
+          description: "Dynamic string interpolation in Redis eval() enables Lua script injection.",
+          remediation: "Pass user parameters strictly through dedicated KEYS and ARGV argument arrays."
         };
       }
       return null;
@@ -479,14 +583,14 @@ const RULES = [
     check: (line, lineNum) => {
       if (/\$where\s*:\s*(?:`[^`]*\$\{|f["'][^"']*\{|["'][^"']*["']\s*\+)/i.test(line)) {
         return {
-          description: "Dynamic string concatenation inside MongoDB $where clause allows arbitrary server-side JavaScript execution.",
-          remediation: "Never concatenate strings into $where. Use standard declarative query operators."
+          description: "Dynamic string concatenation inside MongoDB $where clause allows server-side JavaScript injection.",
+          remediation: "Avoid $where; utilize structured query operators with validated field types."
         };
       }
-      if (/(?:\.findOne|\.find|\.deleteMany)\s*\(\s*req\.body\b/i.test(line)) {
+      if (/(?:\.findOne|\.find|\.deleteMany|\.updateOne)\s*\(\s*req\.body\b/i.test(line)) {
         return {
-          description: "Raw req.body passed directly to NoSQL query allows operator injection ({ $ne: null }) to bypass auth.",
-          remediation: "Explicitly extract validated fields or sanitize objects with express-mongo-sanitize."
+          description: "Raw req.body passed directly to NoSQL query allows operator injection ({ $ne: null }) auth bypass.",
+          remediation: "Extract and cast explicit scalar fields before passing to database queries."
         };
       }
       return null;
@@ -499,12 +603,21 @@ const RULES = [
     severity: "MEDIUM",
     cwe: "CWE-367",
     fileExtensions: [".js", ".ts", ".java", ".py"],
-    check: (line, lineNum) => {
-      if (/(?:existsSync|exists\(\)|os\.path\.exists)/i.test(line)) {
-        return {
-          description: "File or resource presence check immediately before write risks Time-of-Check to Time-of-Use (TOCTOU) race condition.",
-          remediation: "Perform atomic create operations (e.g. O_EXCL / 'wx' flags) and catch collision errors."
-        };
+    check: (line, lineNum, ctx) => {
+      if (/(?:fs\.existsSync|\.createNewFile|\.exists\(\)|os\.path\.exists)\s*\(/.test(line)) {
+        // Require a matching non-atomic mutating file op within the next 5 lines (eliminates read-only existence check FPs)
+        const lines = ctx?.codeLines;
+        if (!lines) return null;
+        const idx = ctx.index;
+        const mutatingRegex = /(?:fs\.writeFileSync|fs\.unlinkSync|fs\.mkdirSync|\.createNewFile\(\)|\.delete\(\)|os\.remove\(|os\.unlink\()/;
+        for (let k = idx + 1; k <= Math.min(lines.length - 1, idx + 5); k++) {
+          if (mutatingRegex.test(lines[k])) {
+            return {
+              description: "File presence check followed closely by filesystem mutation creates a TOCTOU race condition.",
+              remediation: "Perform atomic creation operations (e.g. StandardOpenOption.CREATE_NEW or 'wx' flag) directly."
+            };
+          }
+        }
       }
       return null;
     }
@@ -515,12 +628,21 @@ const RULES = [
     category: "QUALITY",
     severity: "MEDIUM",
     cwe: "CWE-775",
-    fileExtensions: [".java", ".py", ".go", ".js", ".ts"],
-    check: (line, lineNum) => {
-      if (/(?:new\s+FileInputStream|new\s+FileOutputStream|open\([^)]+\))\s*(?!.*with)/i.test(line)) {
+    fileExtensions: [".java", ".py"],
+    check: (line, lineNum, ctx) => {
+      if (ctx?.ext === ".java" && /new\s+(?:FileInputStream|FileOutputStream|BufferedReader)\s*\(/.test(line)) {
+        if (/\btry\s*\(/.test(line) || (ctx.index > 0 && /\btry\s*\(/.test(ctx.codeLines[ctx.index - 1]))) {
+          return null;
+        }
         return {
-          description: "Stream resource opened without try-with-resources or 'with' statement risks file descriptor leakage.",
-          remediation: "Wrap file stream operations in a scoped context manager or try-with-resources statement."
+          description: "Java stream opened outside try-with-resources risks file descriptor exhaustion.",
+          remediation: "Wrap stream resource declaration inside try (...) try-with-resources block."
+        };
+      }
+      if (ctx?.ext === ".py" && /(?:^|\s|=)open\s*\([^)]+\)/.test(line) && !/^\s*with\s+/.test(line)) {
+        return {
+          description: "Python file opened without 'with' context manager risks unclosed file descriptors.",
+          remediation: "Use 'with open(...) as f:' for deterministic resource cleanup."
         };
       }
       return null;
@@ -533,12 +655,17 @@ const RULES = [
     severity: "CRITICAL",
     cwe: "CWE-284",
     fileExtensions: [".yaml", ".yml"],
-    check: (line, lineNum) => {
-      if (/hostPath\s*:\s*(?:\{|\n)?/i.test(line) || /path\s*:\s*["']?\/(?:etc|var\/run\/docker\.sock|proc|sys)/i.test(line)) {
-        return {
-          description: "Kubernetes hostPath volume mount exposes worker node host filesystem directly to container.",
-          remediation: "Replace hostPath with dedicated PersistentVolumeClaims (PVC) and block host access."
-        };
+    check: (line, lineNum, ctx) => {
+      if (/path\s*:\s*["']?\/(?:etc|var\/run\/docker\.sock|proc|sys|root)(?:["'\s]|$)/i.test(line)) {
+        const surrounding = ctx?.codeLines
+          ? ctx.codeLines.slice(Math.max(0, ctx.index - 3), ctx.index + 1).join("\n")
+          : "hostPath";
+        if (/hostPath/i.test(surrounding)) {
+          return {
+            description: "Kubernetes hostPath mount exposes sensitive node host path directly to container.",
+            remediation: "Replace hostPath with isolated PersistentVolumeClaims (PVC) or emptyDir."
+          };
+        }
       }
       return null;
     }
@@ -551,7 +678,8 @@ const RULES = [
     cwe: "CWE-312",
     fileExtensions: [".yaml", ".yml"],
     check: (line, lineNum) => {
-      if (/(?:password|dbPassword|rootPassword)\s*:\s*["'][a-zA-Z0-9_\-+=]{6,}["']/i.test(line) && !line.includes("{{")) {
+      const m = line.match(/(?:password|dbPassword|rootPassword)\s*:\s*["']([a-zA-Z0-9_\-+=]{6,})["']/i);
+      if (m && !line.includes("{{") && !isPlaceholderValue(m[1])) {
         return {
           description: "Plaintext database password or token declared in Helm values configuration.",
           remediation: "Reference external Kubernetes Secrets or utilize helm-secrets (Mozilla SOPS)."
@@ -571,7 +699,7 @@ const RULES = [
       if (/extra-index-url\s*=\s*https?:\/\/pypi\.org/i.test(line)) {
         return {
           description: "Using extra-index-url with public PyPI risks Dependency Confusion package substitution.",
-          remediation: "Use a single unified internal package repository proxy instead of extra-index-url."
+          remediation: "Use a unified internal package repository proxy instead of extra-index-url."
         };
       }
       return null;
@@ -618,8 +746,14 @@ const RULES = [
     severity: "CRITICAL",
     cwe: "CWE-1321",
     fileExtensions: [".js", ".ts"],
-    check: (line, lineNum) => {
-      if (/(?:\[['"]__proto__['"]\]|target\[k(?:ey)?\]\s*=\s*source\[k(?:ey)?\]|target\[prop\]\s*=\s*source\[prop\])/i.test(line) && !line.includes("hasOwn")) {
+    check: (line, lineNum, ctx) => {
+      if (/(?:\[['"]__proto__['"]\]|target\[k(?:ey)?\]\s*=\s*source\[k(?:ey)?\]|target\[prop\]\s*=\s*source\[prop\])/i.test(line)) {
+        const nearby = ctx?.codeLines
+          ? ctx.codeLines.slice(Math.max(0, ctx.index - 4), ctx.index + 1).join("\n")
+          : line;
+        if (/(?:hasOwn|hasOwnProperty|__proto__|Object\.create\(null\))/.test(nearby) && !/\[['"]__proto__['"]\]\s*=/.test(line)) {
+          return null;
+        }
         return {
           description: "Unsanitized dynamic bracket property assignment allows prototype pollution into Object.prototype.",
           remediation: "Filter out '__proto__' and 'constructor' keys before recursive assignment, or use Object.create(null)."
@@ -653,7 +787,7 @@ const RULES = [
     cwe: "CWE-502",
     fileExtensions: [".py", ".js", ".ts", ".php", ".rb"],
     check: (line, lineNum) => {
-      if (/(?:pickle\.loads?|yaml\.load\s*\([^,)]*\)(?!.*SafeLoader)|serialize\.unserialize|Marshal\.load|unserialize\s*\()/i.test(line)) {
+      if (/(?:pickle\.loads?|yaml\.load\s*\([^)]*\)(?!.*(?:SafeLoader|CSafeLoader))|serialize\.unserialize|Marshal\.load|\bunserialize\s*\()/i.test(line)) {
         return {
           description: "Insecure object deserialization allows arbitrary remote code execution via gadget chains.",
           remediation: "Use safe data formats (JSON) or enforce yaml.safe_load / json_decode."
@@ -670,8 +804,11 @@ const RULES = [
     cwe: "CWE-942",
     fileExtensions: [".js", ".ts", ".java", ".py", ".go", ".cs"],
     check: (line, lineNum) => {
-      if (/Access-Control-Allow-Origin["']\s*,\s*(?:req\.headers\[?['"]origin['"]?\]?|request\.getHeader\(['"]Origin['"]\))/i.test(line) ||
-          /(?:origin\.includes|origin\.indexOf|origin\.endsWith)\s*\(['"][a-zA-Z0-9.-]+\.[a-z]{2,}['"]\)/i.test(line)) {
+      if (
+        /Access-Control-Allow-Origin["']\s*,\s*(?:req\.headers\[?['"]origin['"]?\]?|request\.getHeader\(['"]Origin['"]\))/i.test(line) ||
+        /(?:origin\.includes|origin\.indexOf|origin\.endsWith)\s*\(['"][a-zA-Z0-9.-]+\.[a-z]{2,}['"]\)/i.test(line) ||
+        /cors\(\s*\{[^}]*origin\s*:\s*true[^}]*credentials\s*:\s*true/i.test(line)
+      ) {
         return {
           description: "CORS configuration reflects arbitrary Origin header or uses weak suffix matching, risking cross-origin credential theft.",
           remediation: "Enforce strict domain allowlists with anchored exact-match regex or explicit set lookups."
@@ -687,9 +824,12 @@ const RULES = [
     severity: "MEDIUM",
     cwe: "CWE-526",
     fileExtensions: [".yaml", ".yml"],
-    check: (line, lineNum) => {
-      if (line.trim().startsWith("#")) return null;
+    check: (line, lineNum, ctx) => {
       if (/(?:secretKeyRef|secretRef)\s*:/i.test(line) && !line.includes("{{- if")) {
+        const content = ctx?.codeContent || "";
+        if (!content.includes("apiVersion") && !content.includes("kind:")) {
+          return null;
+        }
         return {
           description: "Secret referenced in container environment variables, exposing secrets to child processes, crash dumps, and /proc.",
           remediation: "Mount sensitive credentials as read-only volume mounts (mode 0400) or use CSI Secret Store driver."
@@ -706,7 +846,7 @@ const RULES = [
     cwe: "CWE-250",
     fileExtensions: ["dockerfile", ".dockerfile"],
     check: (line, lineNum) => {
-      if (/chmod\s+(?:[ug]\+s|[1-7]?[4-7][0-7]{2})/i.test(line) || /(?:apt-get|apk|yum)\s+.*install.*sudo/i.test(line) || /NOPASSWD\s*:\s*ALL/i.test(line)) {
+      if (/chmod\s+(?:[ug]\+s|[1-7]?[4-7][0-7]{2})/.test(line) || /(?:apt-get|apk|yum|dnf)\s+.*(?:install|add).*?\bsudo\b/i.test(line) || /NOPASSWD\s*:\s*ALL/i.test(line)) {
         return {
           description: "Granting SUID bits or installing sudo inside container images violates least privilege and allows privilege escalation.",
           remediation: "Strip SUID permissions, remove sudo package, and switch to non-root USER."
@@ -734,16 +874,16 @@ const RULES = [
   },
   {
     id: "CR-IAC-011",
-    title: "S3 Public Website & Insecure CloudFront Viewer Protocol",
+    title: "Insecure CloudFront Viewer Protocol Policy",
     category: "SECURITY",
     severity: "HIGH",
     cwe: "CWE-319",
     fileExtensions: [".tf", ".json", ".yaml"],
     check: (line, lineNum) => {
-      if (/viewer_protocol_policy\s*=\s*["']allow-all["']/i.test(line) || /acl\s*=\s*["']public-read(?:-write)?["']/i.test(line)) {
+      if (/viewer_protocol_policy\s*=\s*["']allow-all["']/i.test(line)) {
         return {
-          description: "CloudFront viewer protocol allows plain HTTP or S3 bucket is configured with public-read ACL.",
-          remediation: "Enforce viewer_protocol_policy = 'redirect-to-https' and private S3 ACL with Origin Access Control."
+          description: "CloudFront viewer protocol policy 'allow-all' permits unencrypted plain HTTP traffic.",
+          remediation: "Enforce viewer_protocol_policy = 'redirect-to-https' or 'https-only'."
         };
       }
       return null;
@@ -779,10 +919,11 @@ const RULES = [
     severity: "MEDIUM",
     cwe: "CWE-1061",
     fileExtensions: [".java", ".ts", ".js"],
-    check: (line, lineNum) => {
-      if (/import\s+.*(?:repository|dao)\./i.test(line) && /Controller/i.test(line)) {
+    check: (line, lineNum, ctx) => {
+      const isControllerFile = (ctx?.fileName && /Controller\./i.test(ctx.fileName)) || /@(?:RestController|Controller)\b/.test(ctx?.codeContent || "");
+      if (isControllerFile && /(?:import\s+[\w.]+\.(?:repository|dao)\.|(?:Repository|Dao)\s+[a-zA-Z_])/.test(line)) {
         return {
-          description: "Controller directly imports Repository or DAO component, bypassing service domain boundary.",
+          description: "Controller directly references Repository or DAO component, bypassing service domain boundary.",
           remediation: "Encapsulate data access within Service classes and inject Services into Controllers."
         };
       }
@@ -796,11 +937,15 @@ const RULES = [
     severity: "HIGH",
     cwe: "CWE-404",
     fileExtensions: [".java"],
-    check: (line, lineNum) => {
-      if (/(?:ThreadLocal|InheritableThreadLocal)<.*>\s+\w+\s*=\s*new/i.test(line)) {
+    check: (line, lineNum, ctx) => {
+      if (/(?:ThreadLocal|InheritableThreadLocal)<.*>\s+\w+\s*=/.test(line)) {
+        const content = ctx?.codeContent || "";
+        if (/\.(?:remove|clearContext)\s*\(/.test(content)) {
+          return null;
+        }
         return {
-          description: "ThreadLocal variable initialized without explicit try-finally .remove() lifecycle cleanup.",
-          remediation: "Always clean up ThreadLocal state using finally { threadLocal.remove(); } in thread-pool architectures."
+          description: "ThreadLocal variable initialized without explicit .remove() cleanup in thread-pool architecture.",
+          remediation: "Always clean up ThreadLocal state inside a finally block: finally { threadLocal.remove(); }."
         };
       }
       return null;
@@ -814,8 +959,10 @@ const RULES = [
     cwe: "CWE-915",
     fileExtensions: [".js", ".ts", ".py"],
     check: (line, lineNum) => {
-      if (/Object\.assign\s*\(\s*(?:req\.user|user|session|account)\s*,\s*req\.body\)/i.test(line) ||
-          /(?:User|Account)\.(?:create|update)\s*\(\s*req\.body\s*\)/i.test(line)) {
+      if (
+        /Object\.assign\s*\(\s*(?:req\.user|user|session|account)\s*,\s*req\.body\)/i.test(line) ||
+        /(?:User|Account|prisma\.\w+)\.(?:create|update|upsert)\s*\(\s*(?:\{\s*data\s*:\s*)?req\.body\b/i.test(line)
+      ) {
         return {
           description: "Unfiltered request body passed directly into stateful entity, permitting privilege escalation via Mass Assignment.",
           remediation: "Pick or validate explicit allowed fields using schema validation (Zod/Joi) or dedicated DTOs."
