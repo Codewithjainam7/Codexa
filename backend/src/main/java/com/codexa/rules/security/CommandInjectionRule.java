@@ -9,8 +9,10 @@ import com.codexa.rules.api.RuleFinding;
 import com.codexa.security.ast.AstSnippetExtractor;
 import com.codexa.security.ast.ParsedJavaFile;
 import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
+import com.github.javaparser.ast.expr.StringLiteralExpr;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -62,29 +64,42 @@ public class CommandInjectionRule implements AnalysisRule {
 
         CompilationUnit cu = parsedFile.getCompilationUnit().get();
 
-        // 1. Check Runtime.getRuntime().exec()
+        // 1. Check Runtime.getRuntime().exec() specifically with non-literal arguments
         cu.findAll(MethodCallExpr.class).forEach(call -> {
             if ("exec".equals(call.getNameAsString()) && call.getArguments().isNonEmpty()) {
-                int startLine = call.getRange().map(r -> r.begin.line).orElse(1);
-                int endLine = call.getRange().map(r -> r.end.line).orElse(startLine);
-                String evidence = snippetExtractor.extractNodeSnippet(call, parsedFile.getLines());
+                String scopeStr = call.getScope().map(Object::toString).orElse("");
+                boolean isRuntimeScope = scopeStr.contains("Runtime") || scopeStr.contains("getRuntime()");
+                boolean hasDynamicArg = call.getArguments().stream().anyMatch(this::containsDynamicExpression);
 
-                findings.add(createFinding(parsedFile.getRelativePath(), startLine, endLine, evidence, "Runtime.getRuntime().exec()"));
+                if (isRuntimeScope && hasDynamicArg) {
+                    int startLine = call.getRange().map(r -> r.begin.line).orElse(1);
+                    int endLine = call.getRange().map(r -> r.end.line).orElse(startLine);
+                    String evidence = snippetExtractor.extractNodeSnippet(call, parsedFile.getLines());
+
+                    findings.add(createFinding(parsedFile.getRelativePath(), startLine, endLine, evidence, "Runtime.getRuntime().exec()"));
+                }
             }
         });
 
-        // 2. Check new ProcessBuilder()
+        // 2. Check new ProcessBuilder(...) only when arguments include dynamic variables or shell invocations
         cu.findAll(ObjectCreationExpr.class).forEach(creation -> {
             if ("ProcessBuilder".equals(creation.getTypeAsString())) {
-                int startLine = creation.getRange().map(r -> r.begin.line).orElse(1);
-                int endLine = creation.getRange().map(r -> r.end.line).orElse(startLine);
-                String evidence = snippetExtractor.extractNodeSnippet(creation, parsedFile.getLines());
+                boolean hasDynamicArg = creation.getArguments().stream().anyMatch(this::containsDynamicExpression);
+                if (hasDynamicArg) {
+                    int startLine = creation.getRange().map(r -> r.begin.line).orElse(1);
+                    int endLine = creation.getRange().map(r -> r.end.line).orElse(startLine);
+                    String evidence = snippetExtractor.extractNodeSnippet(creation, parsedFile.getLines());
 
-                findings.add(createFinding(parsedFile.getRelativePath(), startLine, endLine, evidence, "ProcessBuilder"));
+                    findings.add(createFinding(parsedFile.getRelativePath(), startLine, endLine, evidence, "ProcessBuilder"));
+                }
             }
         });
 
         return findings;
+    }
+
+    private boolean containsDynamicExpression(Expression expr) {
+        return !(expr instanceof StringLiteralExpr);
     }
 
     private RuleFinding createFinding(String filePath, int startLine, int endLine, String evidence, String mechanism) {
@@ -94,10 +109,10 @@ public class CommandInjectionRule implements AnalysisRule {
                 .severity(getSeverity())
                 .confidence(getDefaultConfidence())
                 .title("Potential OS command execution via " + mechanism)
-                .description("Detected invocation of OS command execution via " + mechanism + ". If any input passed into this process is controlled by an untrusted user, attackers can execute arbitrary operating system commands.")
+                .description("Detected invocation of OS command execution via " + mechanism + " with non-literal arguments. Untrusted arguments allow attackers to execute arbitrary operating system commands.")
                 .impact("Complete host system takeover, remote code execution (RCE), and lateral movement within the infrastructure.")
-                .remediation("Avoid executing operating system commands from application logic. Use native Java library APIs instead. If external process execution is unavoidable, use strict whitelisting of allowed commands and arguments without shell interpolation.")
-                .suggestedFix("// Avoid OS execution; use standard Java NIO or dedicated libraries instead:\n// e.g., Files.copy(source, destination);")
+                .remediation("Avoid executing operating system commands from application logic. If external process execution is unavoidable, enforce strict argument allowlists without shell interpolation.")
+                .suggestedFix("// Avoid OS execution; use standard Java NIO or strict allowlists:\n// Files.copy(source, destination);")
                 .owaspMapping(getOwaspMapping())
                 .filePath(filePath)
                 .startLine(startLine)

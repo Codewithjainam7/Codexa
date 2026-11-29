@@ -9,15 +9,21 @@ import com.codexa.rules.api.RuleFinding;
 import com.codexa.security.ast.AstSnippetExtractor;
 import com.codexa.security.ast.ParsedJavaFile;
 import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Component
 public class InsecureRandomRule implements AnalysisRule {
+
+    private static final Pattern SECURITY_CONTEXT_PATTERN = Pattern.compile(
+            "(?i)\\b(?:token|session|otp|pin|key|secret|salt|nonce|auth|password|reset)\\b"
+    );
 
     private final AstSnippetExtractor snippetExtractor = new AstSnippetExtractor();
 
@@ -60,17 +66,23 @@ public class InsecureRandomRule implements AnalysisRule {
         CompilationUnit cu = parsedFile.getCompilationUnit().get();
         String filename = parsedFile.getRelativePath();
 
-        // 1. Check for 'new Random()'
+        // 1. Check 'new Random()' only inside security-sensitive contexts
         for (ObjectCreationExpr oce : cu.findAll(ObjectCreationExpr.class)) {
             String typeName = oce.getTypeAsString();
             if ("Random".equals(typeName) || "java.util.Random".equals(typeName)) {
+                String contextText = oce.findAncestor(MethodDeclaration.class)
+                        .map(m -> m.getNameAsString() + " " + m.toString())
+                        .orElse(oce.getParentNode().map(Object::toString).orElse(""));
+                if (!SECURITY_CONTEXT_PATTERN.matcher(contextText).find()) {
+                    continue;
+                }
                 int line = oce.getBegin().map(p -> p.line).orElse(1);
                 int endLine = oce.getEnd().map(p -> p.line).orElse(line);
                 String evidence = snippetExtractor.extractNodeSnippet(oce, parsedFile.getLines());
 
                 findings.add(RuleFinding.builder()
                         .ruleId(getRuleId())
-                        .title("Insecure java.util.Random Instance")
+                        .title("Insecure java.util.Random Used in Security Context")
                         .category(getCategory())
                         .severity(getSeverity())
                         .confidence(getDefaultConfidence())
@@ -79,7 +91,7 @@ public class InsecureRandomRule implements AnalysisRule {
                         .startLine(line)
                         .endLine(endLine)
                         .evidence(evidence)
-                        .description("java.util.Random uses a linear congruential formula that is mathematically predictable. Use java.security.SecureRandom for tokens, keys, and security contexts.")
+                        .description("java.util.Random uses a predictable linear congruential formula. Use java.security.SecureRandom for tokens, OTPs, and security contexts.")
                         .impact("Predictable pseudorandom generation leading to token spoofing, session hijacking, or replay attacks.")
                         .remediation("Use java.security.SecureRandom for all security-sensitive random value generation.")
                         .suggestedFix("SecureRandom random = new SecureRandom();")
@@ -88,20 +100,26 @@ public class InsecureRandomRule implements AnalysisRule {
             }
         }
 
-        // 2. Check for Math.random()
+        // 2. Check Math.random() only inside security-sensitive contexts
         for (MethodCallExpr mce : cu.findAll(MethodCallExpr.class)) {
             if ("random".equals(mce.getNameAsString())) {
                 boolean isMath = mce.getScope()
                         .map(s -> "Math".equals(s.toString()) || "java.lang.Math".equals(s.toString()))
                         .orElse(false);
                 if (isMath) {
+                    String contextText = mce.findAncestor(MethodDeclaration.class)
+                            .map(m -> m.getNameAsString() + " " + m.toString())
+                            .orElse(mce.getParentNode().map(Object::toString).orElse(""));
+                    if (!SECURITY_CONTEXT_PATTERN.matcher(contextText).find()) {
+                        continue;
+                    }
                     int line = mce.getBegin().map(p -> p.line).orElse(1);
                     int endLine = mce.getEnd().map(p -> p.line).orElse(line);
                     String evidence = snippetExtractor.extractNodeSnippet(mce, parsedFile.getLines());
 
                     findings.add(RuleFinding.builder()
                             .ruleId(getRuleId())
-                            .title("Insecure Math.random() Call")
+                            .title("Insecure Math.random() Used in Security Context")
                             .category(getCategory())
                             .severity(Severity.MEDIUM)
                             .confidence(getDefaultConfidence())
@@ -110,9 +128,9 @@ public class InsecureRandomRule implements AnalysisRule {
                             .startLine(line)
                             .endLine(endLine)
                             .evidence(evidence)
-                            .description("Math.random() is backed by an internal java.util.Random generator and is unsuitable for security-sensitive entropy generation.")
+                            .description("Math.random() is backed by a predictable PRNG and is unsuitable for security tokens, PINs, or session identifiers.")
                             .impact("Predictable pseudorandom output unsuitable for security controls.")
-                            .remediation("Use SecureRandom.getInstanceStrong() or SecureRandom instead of Math.random().")
+                            .remediation("Use SecureRandom instead of Math.random() in security contexts.")
                             .suggestedFix("SecureRandom.getInstanceStrong().nextDouble();")
                             .references(List.of("https://owasp.org/Top10/2021/A02_2021-Cryptographic_Failures/"))
                             .build());

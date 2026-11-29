@@ -9,10 +9,13 @@ import com.codexa.rules.api.RuleFinding;
 import com.codexa.security.ast.AstSnippetExtractor;
 import com.codexa.security.ast.ParsedJavaFile;
 import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.Node;
+import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.expr.BinaryExpr;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
+import com.github.javaparser.ast.expr.StringLiteralExpr;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -76,9 +79,9 @@ public class PathTraversalRule implements AnalysisRule {
         // 1. Check ObjectCreationExpr: new File(..., dynamic), new FileInputStream(dynamic), etc.
         cu.findAll(ObjectCreationExpr.class).forEach(creation -> {
             String typeName = creation.getTypeAsString();
-            if (DANGEROUS_FILE_TYPES.contains(typeName)) {
+            if (DANGEROUS_FILE_TYPES.contains(typeName) && !isMethodCanonicalized(creation)) {
                 for (Expression arg : creation.getArguments()) {
-                    if (containsDynamicConcatenation(arg)) {
+                    if (containsDynamicNonLiteralConcat(arg)) {
                         int startLine = creation.getRange().map(r -> r.begin.line).orElse(1);
                         int endLine = creation.getRange().map(r -> r.end.line).orElse(startLine);
                         String evidence = snippetExtractor.extractNodeSnippet(creation, parsedFile.getLines());
@@ -89,7 +92,7 @@ public class PathTraversalRule implements AnalysisRule {
                                 .severity(getSeverity())
                                 .confidence(getDefaultConfidence())
                                 .title("Path Traversal Vulnerability in '" + typeName + "' Construction")
-                                .description("Constructing a '" + typeName + "' with dynamically concatenated paths or untrusted parameters without canonicalization allows attackers to traverse outside the designated directory via '../' sequences (CWE-22).")
+                                .description("Constructing a '" + typeName + "' with dynamically concatenated paths without canonicalization allows attackers to traverse outside the designated directory via '../' sequences (CWE-22).")
                                 .impact("Unauthorized arbitrary file read, overwrite, or information disclosure across system storage.")
                                 .remediation("Normalize input paths using Path.normalize() and verify that path.toRealPath().startsWith(baseDirectory) before performing file I/O.")
                                 .suggestedFix("""
@@ -118,9 +121,9 @@ public class PathTraversalRule implements AnalysisRule {
         cu.findAll(MethodCallExpr.class).forEach(call -> {
             String scope = call.getScope().map(Object::toString).orElse("");
             String methodName = call.getNameAsString();
-            if (("Paths".equals(scope) || "Path".equals(scope)) && DANGEROUS_PATH_METHODS.contains(methodName)) {
+            if (("Paths".equals(scope) || "Path".equals(scope)) && DANGEROUS_PATH_METHODS.contains(methodName) && !isMethodCanonicalized(call)) {
                 for (Expression arg : call.getArguments()) {
-                    if (containsDynamicConcatenation(arg)) {
+                    if (containsDynamicNonLiteralConcat(arg)) {
                         int startLine = call.getRange().map(r -> r.begin.line).orElse(1);
                         int endLine = call.getRange().map(r -> r.end.line).orElse(startLine);
                         String evidence = snippetExtractor.extractNodeSnippet(call, parsedFile.getLines());
@@ -156,9 +159,26 @@ public class PathTraversalRule implements AnalysisRule {
         return findings;
     }
 
-    private boolean containsDynamicConcatenation(Expression expr) {
-        if (expr instanceof BinaryExpr binaryExpr) {
-            return binaryExpr.getOperator() == BinaryExpr.Operator.PLUS;
+    private boolean isMethodCanonicalized(Node node) {
+        return node.findAncestor(MethodDeclaration.class)
+                .map(m -> {
+                    String code = m.toString();
+                    return (code.contains(".normalize()") || code.contains(".getCanonicalPath()")) && code.contains(".startsWith(");
+                })
+                .orElse(false);
+    }
+
+    private boolean containsDynamicNonLiteralConcat(Expression expr) {
+        if (expr instanceof BinaryExpr binaryExpr && binaryExpr.getOperator() == BinaryExpr.Operator.PLUS) {
+            return !isPureStringLiteralTree(binaryExpr);
+        }
+        return false;
+    }
+
+    private boolean isPureStringLiteralTree(Expression expr) {
+        if (expr instanceof StringLiteralExpr) return true;
+        if (expr instanceof BinaryExpr bin && bin.getOperator() == BinaryExpr.Operator.PLUS) {
+            return isPureStringLiteralTree(bin.getLeft()) && isPureStringLiteralTree(bin.getRight());
         }
         return false;
     }

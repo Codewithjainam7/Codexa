@@ -128,8 +128,8 @@ public class UniversalMultiLanguageRule implements AnalysisRule {
     // 8. Server-Side Request Forgery (SSRF)
     private static final Pattern SSRF_PATTERN = Pattern.compile("(?i)(?:axios\\.(?:get|post|put|delete|request)|fetch|urllib\\.request\\.urlopen|requests\\.(?:get|post)|http\\.get)\\s*\\(\\s*(?:req\\.(?:query|params|body|url)|request\\.(?:args|GET|POST)|userUrl|targetUrl|inputUrl)");
 
-    // 9. ReDoS (Catastrophic Regular Expression Backtracking)
-    private static final Pattern REDOS_PATTERN = Pattern.compile("RegExp\\s*\\([\"'][^\"']*(?:\\([^)]+\\+\\)\\+|\\([^)]+\\*\\)\\*|\\([^)]+\\+\\)\\*)[^\"']*[\"']\\)|/(?:\\([^)]+\\+\\)\\+|\\([^)]+\\*\\)\\*|\\([^)]+\\+\\)\\*)/");
+    // 9. ReDoS (Catastrophic Regular Expression Backtracking — requires nested quantifier inside group without crossing unrelated parens)
+    private static final Pattern REDOS_PATTERN = Pattern.compile("(?:RegExp|re\\.compile)\\s*\\([\"'][^\"']*\\([^()]*[+*][^()]*\\)(?:[+*]|\\{\\d+,\\})[^\"']*[\"']\\)|(?:^|[=:(,!\\s])/(?!/)[^/\\n]*\\([^()]*[+*][^()]*\\)(?:[+*]|\\{\\d+,\\})[^/\\n]*/[gimsuy]*");
 
     // 10. Insecure Randomness in Security Contexts (Weak PINs & PRNG)
     private static final Pattern INSECURE_RANDOM_PATTERN = Pattern.compile(
@@ -280,7 +280,12 @@ public class UniversalMultiLanguageRule implements AnalysisRule {
             lowerRelPath.contains("/fixture/") || lowerRelPath.startsWith("fixture/") ||
             lowerRelPath.contains("/test-fixtures/") || lowerRelPath.startsWith("test-fixtures/") ||
             lowerRelPath.contains("/spec/") || lowerRelPath.startsWith("spec/") ||
-            lowerRelPath.contains("/specs/") || lowerRelPath.startsWith("specs/")) {
+            lowerRelPath.contains("/specs/") || lowerRelPath.startsWith("specs/") ||
+            filename.endsWith(".test.js") || filename.endsWith(".test.jsx") ||
+            filename.endsWith(".test.ts") || filename.endsWith(".test.tsx") ||
+            filename.endsWith(".spec.js") || filename.endsWith(".spec.ts") ||
+            filename.endsWith("_test.py") || filename.endsWith("_test.go") ||
+            filename.endsWith("test.java")) {
             return;
         }
 
@@ -368,9 +373,49 @@ public class UniversalMultiLanguageRule implements AnalysisRule {
                 || entireFileContent.contains("configureServer") || entireFileContent.contains("server.middlewares");
 
         try {
+            boolean inBlockComment = false;
             for (int i = 0; i < lines.size(); i++) {
                 String line = lines.get(i);
                 int lineNum = i + 1;
+                String trimmedLine = line.trim();
+
+                // Preserve TODO/FIXME debt tracking even inside comments
+                var debtMatcher = TECH_DEBT_PATTERN.matcher(line);
+                if (debtMatcher.find()) {
+                    String debtItem = debtMatcher.group(1).trim();
+                    findings.add(RuleFinding.builder()
+                            .ruleId("CR-MAINT-001")
+                            .category(Category.QUALITY)
+                            .severity(Severity.INFO)
+                            .confidence(Confidence.MEDIUM)
+                            .title("Technical Debt / Unresolved TODO: " + (debtItem.length() > 60 ? debtItem.substring(0, 57) + "..." : debtItem))
+                            .description("Unresolved TODO/FIXME comments indicate incomplete features or pending maintenance tasks.")
+                            .impact("Unfinished code paths or potential latent bugs in edge cases.")
+                            .remediation("Resolve the pending item or track it in your issue management backlog.")
+                            .owaspMapping("A04:2021-Insecure Design")
+                            .filePath(relPath)
+                            .startLine(lineNum)
+                            .endLine(lineNum)
+                            .evidence(SecretMasker.maskSecrets(trimmedLine))
+                            .suggestedFix("// Resolved item or link to tracking issue #123")
+                            .references(List.of("https://cwe.mitre.org/data/definitions/546.html"))
+                            .build());
+                }
+
+                // Skip comment lines and multi-line block comments for security rules to avoid false positives
+                if (inBlockComment) {
+                    if (trimmedLine.contains("*/")) {
+                        inBlockComment = false;
+                    }
+                    continue;
+                }
+                if (trimmedLine.startsWith("/*") && !trimmedLine.contains("*/")) {
+                    inBlockComment = true;
+                    continue;
+                }
+                if (trimmedLine.isEmpty() || trimmedLine.startsWith("//") || trimmedLine.startsWith("#") || trimmedLine.startsWith("*")) {
+                    continue;
+                }
 
                 // 1. Check DOM XSS (React / Next.js / Vanilla JS)
                 if (DOM_XSS_PATTERN.matcher(line).find()) {
@@ -1027,30 +1072,6 @@ public class UniversalMultiLanguageRule implements AnalysisRule {
                             .evidence(SecretMasker.maskSecrets(line.trim()))
                             .suggestedFix("// Use a structured logger:\nlogger.debug('State:', state);")
                             .references(List.of("https://eslint.org/docs/latest/rules/no-console"))
-                            .build()
-                    );
-                }
-
-                // 17. Check TODO / Technical Debt markers (Maintainability)
-                var matcher = TECH_DEBT_PATTERN.matcher(line);
-                if (matcher.find()) {
-                    String debtItem = matcher.group(1).trim();
-                    findings.add(RuleFinding.builder()
-                            .ruleId("CR-MAINT-001")
-                            .category(Category.QUALITY)
-                            .severity(Severity.INFO)
-                            .confidence(Confidence.MEDIUM)
-                            .title("Technical Debt / Unresolved TODO: " + (debtItem.length() > 60 ? debtItem.substring(0, 57) + "..." : debtItem))
-                            .description("Unresolved TODO/FIXME comments indicate incomplete features or pending maintenance tasks.")
-                            .impact("Unfinished code paths or potential latent bugs in edge cases.")
-                            .remediation("Resolve the pending item or track it in your issue management backlog.")
-                            .owaspMapping("A04:2021-Insecure Design")
-                            .filePath(relPath)
-                            .startLine(lineNum)
-                            .endLine(lineNum)
-                            .evidence(SecretMasker.maskSecrets(line.trim()))
-                            .suggestedFix("// Resolved item or link to tracking issue #123")
-                            .references(List.of("https://cwe.mitre.org/data/definitions/546.html"))
                             .build()
                     );
                 }

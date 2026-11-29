@@ -5,16 +5,17 @@ import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.Parameter;
 import com.github.javaparser.ast.body.VariableDeclarator;
-import com.github.javaparser.ast.expr.BinaryExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * Taint Analysis Engine:
- * Performs inter-statement taint tracking within methods, tracing untrusted HTTP parameters
- * through assignments and operations to detect unsafe reachability in critical sinks.
+ * Performs intra-method taint tracking with word-boundary identifier matching
+ * and sanitizer clearing via TaintSanitizerRecognizer.
  */
 @Service
 public class TaintAnalysisEngine {
@@ -35,6 +36,17 @@ public class TaintAnalysisEngine {
             "start", "COMMAND_INJECTION",
             "readObject", "DESERIALIZATION"
     );
+
+    private final TaintSanitizerRecognizer sanitizerRecognizer;
+
+    @Autowired
+    public TaintAnalysisEngine(TaintSanitizerRecognizer sanitizerRecognizer) {
+        this.sanitizerRecognizer = sanitizerRecognizer;
+    }
+
+    public TaintAnalysisEngine() {
+        this.sanitizerRecognizer = new TaintSanitizerRecognizer();
+    }
 
     public List<TaintSinkHit> analyzeMethodTaint(ParsedJavaFile parsedFile) {
         List<TaintSinkHit> sinkHits = new ArrayList<>();
@@ -64,15 +76,22 @@ public class TaintAnalysisEngine {
                 return;
             }
 
-            // 2. Track Variable Propagation
+            // 2. Track Variable Propagation & Sanitization Clearing with Identifier Word Boundaries
             method.findAll(VariableDeclarator.class).forEach(varDecl -> {
                 varDecl.getInitializer().ifPresent(init -> {
                     String assignedVar = varDecl.getNameAsString();
-                    boolean readsTainted = taintedVariables.stream().anyMatch(t -> init.toString().contains(t));
+                    String initCode = init.toString();
+
+                    if (sanitizerRecognizer.isExpressionSanitized(initCode)) {
+                        taintedVariables.remove(assignedVar);
+                        return;
+                    }
+
+                    boolean readsTainted = containsIdentifier(initCode, taintedVariables);
                     if (readsTainted) {
                         taintedVariables.add(assignedVar);
                         int line = varDecl.getRange().map(r -> r.begin.line).orElse(1);
-                        traceLog.add(String.format("Taint Propagate [L%d]: Variable '%s' derived from tainted expression '%s'", line, assignedVar, init));
+                        traceLog.add(String.format("Taint Propagate [L%d]: Variable '%s' derived from tainted expression '%s'", line, assignedVar, initCode));
                     }
                 });
             });
@@ -83,11 +102,13 @@ public class TaintAnalysisEngine {
                 if (CRITICAL_SINKS.containsKey(methodName)) {
                     for (int i = 0; i < call.getArguments().size(); i++) {
                         String argStr = call.getArgument(i).toString();
-                        boolean argumentIsTainted = taintedVariables.stream().anyMatch(argStr::contains);
-                        if (argumentIsTainted) {
+                        if (sanitizerRecognizer.isExpressionSanitized(argStr)) {
+                            continue;
+                        }
+                        if (containsIdentifier(argStr, taintedVariables)) {
                             int line = call.getRange().map(r -> r.begin.line).orElse(1);
                             List<String> currentTrace = new ArrayList<>(traceLog);
-                            currentTrace.add(String.format("Taint Sink Reached [L%d]: Invocated sink '%s' with tainted argument '%s'", line, methodName, argStr));
+                            currentTrace.add(String.format("Taint Sink Reached [L%d]: Invoked sink '%s' with tainted argument '%s'", line, methodName, argStr));
 
                             sinkHits.add(new TaintSinkHit(
                                     CRITICAL_SINKS.get(methodName),
@@ -103,5 +124,18 @@ public class TaintAnalysisEngine {
         });
 
         return sinkHits;
+    }
+
+    /**
+     * Uses strict word-boundary identifier matching so tainted parameter 'id'
+     * never accidentally matches unrelated identifiers like 'valid' or 'userId'.
+     */
+    private boolean containsIdentifier(String expressionCode, Set<String> taintedIdentifiers) {
+        for (String id : taintedIdentifiers) {
+            if (Pattern.compile("\\b" + Pattern.quote(id) + "\\b").matcher(expressionCode).find()) {
+                return true;
+            }
+        }
+        return false;
     }
 }

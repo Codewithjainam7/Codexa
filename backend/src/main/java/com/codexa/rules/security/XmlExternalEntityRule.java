@@ -9,6 +9,7 @@ import com.codexa.rules.api.RuleFinding;
 import com.codexa.security.ast.AstSnippetExtractor;
 import com.codexa.security.ast.ParsedJavaFile;
 import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import org.springframework.stereotype.Component;
 
@@ -18,8 +19,7 @@ import java.util.Set;
 
 /**
  * CR-XXE-001: XML External Entity (XXE) Injection.
- * Detects XML parsers (DocumentBuilderFactory, SAXParserFactory, XMLInputFactory, TransformerFactory)
- * initialized without secure entity expansion disabled or FEATURE_SECURE_PROCESSING enabled.
+ * Detects XML parser factories initialized without disabling DOCTYPE / external entity resolution.
  */
 @Component
 public class XmlExternalEntityRule implements AnalysisRule {
@@ -78,8 +78,17 @@ public class XmlExternalEntityRule implements AnalysisRule {
         cu.findAll(MethodCallExpr.class).forEach(call -> {
             String methodName = call.getNameAsString();
             if ("newInstance".equals(methodName)) {
-                String scope = call.getScope().map(s -> s.toString()).orElse("");
+                String scope = call.getScope().map(Object::toString).orElse("");
                 if (XML_PARSER_FACTORIES.contains(scope)) {
+                    // Check enclosing method (or whole file if field init) for XXE hardening features
+                    String hardeningScope = call.findAncestor(MethodDeclaration.class)
+                            .map(Object::toString)
+                            .orElse(cu.toString());
+
+                    if (isXxeHardened(hardeningScope)) {
+                        return;
+                    }
+
                     int startLine = call.getRange().map(r -> r.begin.line).orElse(1);
                     int endLine = call.getRange().map(r -> r.end.line).orElse(startLine);
                     String evidence = snippetExtractor.extractNodeSnippet(call, parsedFile.getLines());
@@ -90,10 +99,10 @@ public class XmlExternalEntityRule implements AnalysisRule {
                             .severity(getSeverity())
                             .confidence(getDefaultConfidence())
                             .title("Unsafe XML Parser Initialization (Potential XXE)")
-                            .description("Detected instantiation of " + scope + " without explicit disabling of external general entities and DTD parsing. Untrusted XML inputs can lead to arbitrary local file disclosure (SSRF/XXE) or Denial of Service (Billion Laughs attack).")
+                            .description("Detected instantiation of " + scope + " without explicit disabling of external general entities and DTD parsing. Untrusted XML inputs can lead to arbitrary local file disclosure or Billion Laughs DoS.")
                             .impact("Arbitrary local file read (/etc/passwd, cloud metadata), internal network scanning via SSRF, or server memory exhaustion.")
                             .remediation("Disable external entity resolution by setting 'http://apache.org/xml/features/disallow-doctype-decl' to true, or configure XMLConstants.FEATURE_SECURE_PROCESSING.")
-                            .suggestedFix("// Secure XXE mitigation:\nDocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();\ndbf.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true);\ndbf.setFeature(\"http://xml.org/sax/features/external-general-entities\", false);\ndbf.setFeature(\"http://xml.org/sax/features/external-parameter-entities\", false);")
+                            .suggestedFix("// Secure XXE mitigation:\nDocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();\ndbf.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true);\ndbf.setFeature(\"http://xml.org/sax/features/external-general-entities\", false);")
                             .owaspMapping(getOwaspMapping())
                             .filePath(parsedFile.getRelativePath())
                             .startLine(startLine)
@@ -109,5 +118,13 @@ public class XmlExternalEntityRule implements AnalysisRule {
         });
 
         return findings;
+    }
+
+    private boolean isXxeHardened(String scopeCode) {
+        return scopeCode.contains("disallow-doctype-decl")
+                || scopeCode.contains("FEATURE_SECURE_PROCESSING")
+                || scopeCode.contains("ACCESS_EXTERNAL_DTD")
+                || scopeCode.contains("external-general-entities")
+                || scopeCode.contains("IS_SUPPORTING_EXTERNAL_ENTITIES");
     }
 }
