@@ -109,6 +109,12 @@ export default function SbomDependencyGraph({ job, findings = [] }) {
     });
   }, [dependencies, searchQuery, filterRisk]);
 
+  const riskStats = useMemo(() => {
+    const vulnerable = dependencies.filter(p => p.risk === 'CRITICAL' || p.risk === 'HIGH').length;
+    const copyleft = dependencies.filter(p => p.risk === 'LEGAL_COPYLEFT').length;
+    return { vulnerable, copyleft };
+  }, [dependencies]);
+
   const selectedPkg = useMemo(() => {
     return dependencies.find(p => p.id === selectedPackageId) || dependencies[0];
   }, [dependencies, selectedPackageId]);
@@ -131,6 +137,16 @@ export default function SbomDependencyGraph({ job, findings = [] }) {
           </div>
 
           <div className="flex items-center space-x-2">
+            {riskStats.copyleft > 0 && (
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                {riskStats.copyleft} Copyleft
+              </span>
+            )}
+            {riskStats.vulnerable > 0 && (
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                {riskStats.vulnerable} CVE Alert{riskStats.vulnerable > 1 ? 's' : ''}
+              </span>
+            )}
             <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-blue-500/10 text-blue-400 border border-blue-500/25">
               CycloneDX v1.5 / SPDX
             </span>
