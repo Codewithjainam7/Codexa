@@ -12,6 +12,8 @@ export default function CognitiveComplexityHeatmap({ files = [] }) {
     { name: 'DatabaseConnectionPool.java', cognitive: 4, cyclomatic: 5, methods: 5, loc: 95 }
   ];
 
+  const highComplexityCount = sampleData.filter(f => f.cognitive >= 20).length;
+
   const getHeatmapColor = (score) => {
     if (score >= 20) return 'bg-rose-500/20 text-rose-400 border-rose-500/40';
     if (score >= 12) return 'bg-amber-500/20 text-amber-400 border-amber-500/40';
@@ -26,11 +28,16 @@ export default function CognitiveComplexityHeatmap({ files = [] }) {
             <Brain className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-semibold text-white">Cognitive Complexity & Maintainability Heatmap</h3>
+            <h3 className="font-semibold text-white">Cognitive Complexity &amp; Maintainability Heatmap</h3>
             <p className="text-xs text-slate-400">Measures human mental cognitive load (SonarQube specification)</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-3 text-xs">
+          {highComplexityCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 font-semibold">
+              {highComplexityCount} Hotspot{highComplexityCount > 1 ? 's' : ''} (&ge;20)
+            </span>
+          )}
           <span className="flex items-center gap-1 text-emerald-400"><span className="w-2 h-2 rounded-full bg-emerald-400"></span>Low (&lt;12)</span>
           <span className="flex items-center gap-1 text-amber-400"><span className="w-2 h-2 rounded-full bg-amber-400"></span>Moderate (12-19)</span>
           <span className="flex items-center gap-1 text-rose-400"><span className="w-2 h-2 rounded-full bg-rose-400"></span>High (&ge;20)</span>
