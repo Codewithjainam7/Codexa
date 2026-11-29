@@ -84,7 +84,7 @@ class CycloneDxSbomGenerator {
           {
             vendor: "Codexa AI",
             name: "Codexa Security Scanner",
-            version: "3.5.0"
+            version: "3.6.1"
           }
         ],
         component: {
@@ -129,6 +129,36 @@ class CycloneDxSbomGenerator {
     }
 
     return this.generateSbom({ name: pkg.name, version: pkg.version }, deps);
+  }
+
+  /**
+   * Generates CycloneDX SBOM entries from a Python requirements.txt file.
+   */
+  generateFromRequirementsTxt(projectName = path.basename(this.projectDir)) {
+    const reqPath = path.join(this.projectDir, "requirements.txt");
+    if (!fs.existsSync(reqPath)) {
+      throw new Error(`requirements.txt not found in ${this.projectDir}`);
+    }
+
+    const lines = fs.readFileSync(reqPath, "utf-8").split(/\r?\n/);
+    const deps = [];
+    for (const rawLine of lines) {
+      const line = rawLine.split("#")[0].trim();
+      if (!line || line.startsWith("-")) continue;
+      const match = line.match(/^([A-Za-z0-9_.\-\[\]]+)\s*(?:==|>=|<=|~=|!=|>|<)?\s*([A-Za-z0-9_.\-+*]+)?/);
+      if (match) {
+        const name = match[1].replace(/\[.*\]$/, "");
+        const version = match[2] || "unknown";
+        deps.push({
+          name,
+          version,
+          purl: `pkg:pypi/${encodeURIComponent(name)}@${encodeURIComponent(version)}`,
+          dev: false
+        });
+      }
+    }
+
+    return this.generateSbom({ name: projectName, version: "1.0.0" }, deps);
   }
 }
 
