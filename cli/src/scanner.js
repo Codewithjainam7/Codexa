@@ -471,6 +471,7 @@ function scanProject(targetPath) {
 module.exports = {
   scanProject,
   scanFile,
+  walkDirectory,
   calculateReadinessScore,
   preprocessLines
 };

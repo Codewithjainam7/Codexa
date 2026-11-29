@@ -6,7 +6,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { scanProject } = require("../src/scanner");
+const { scanProject, walkDirectory, calculateReadinessScore } = require("../src/scanner");
 const { renderScanSummary, renderTable, renderBanner, renderInteractiveTriage } = require("../src/tui");
 const { LicenseAuditor } = require("../src/licenseAuditor");
 const { generateSarif } = require("../src/sarif");
@@ -15,6 +15,7 @@ const { generateMarkdownReport } = require("../src/markdownReport");
 const { generateHtmlReport } = require("../src/htmlReport");
 const { generateJunitReport } = require("../src/junitReporter");
 const { CycloneDxSbomGenerator } = require("../src/sbomGenerator");
+const { WorkerPoolScanner } = require("../src/workerPool");
 const { runDoctor } = require("../src/doctor");
 const { startLspServer } = require("../src/lsp");
 const { RULES } = require("../src/rules");
@@ -39,6 +40,7 @@ function printHelp() {
 
 \x1b[1mOPTIONS for 'scan':\x1b[0m
   --format <fmt>        Output format: 'tui' (default), 'table', 'json', 'sarif', 'csv', 'markdown', 'html', 'junit'
+  --workers <n>         Parallel worker pool concurrency for large repositories
   --fail-on <severity>  Exit with code 1 if findings meet or exceed severity:
                         'critical', 'high', 'medium', 'low'
   --output <file>       Write raw output to specified file path
@@ -59,6 +61,7 @@ async function handleScan(scanArgs) {
   let failOn = null;
   let outputFile = null;
   let quiet = false;
+  let workers = 1;
 
   for (let i = 0; i < scanArgs.length; i++) {
     const arg = scanArgs[i];
@@ -68,6 +71,8 @@ async function handleScan(scanArgs) {
       failOn = scanArgs[++i].toUpperCase();
     } else if (arg === "--output" && scanArgs[i + 1]) {
       outputFile = scanArgs[++i];
+    } else if (arg === "--workers" && scanArgs[i + 1]) {
+      workers = Math.max(1, parseInt(scanArgs[++i], 10) || 1);
     } else if (arg === "--quiet" || arg === "-q") {
       quiet = true;
     } else if (!arg.startsWith("-")) {
@@ -80,7 +85,23 @@ async function handleScan(scanArgs) {
     process.exit(1);
   }
 
-  const result = scanProject(targetPath);
+  let result;
+  if (workers > 1 && fs.statSync(path.resolve(targetPath)).isDirectory()) {
+    const resolvedTarget = path.resolve(targetPath);
+    const filesToScan = walkDirectory(resolvedTarget);
+    const pool = new WorkerPoolScanner(workers);
+    const batch = await pool.scanBatch(filesToScan);
+    result = {
+      target: resolvedTarget,
+      filesScanned: batch.filesScanned,
+      linesScanned: batch.linesScanned,
+      durationMs: batch.durationMs,
+      metrics: calculateReadinessScore(batch.findings),
+      findings: batch.findings
+    };
+  } else {
+    result = scanProject(targetPath);
+  }
 
   // Format outputs
   let outputText = "";
@@ -297,7 +318,7 @@ async function main() {
     case "version":
     case "--version":
     case "-v":
-      console.log("Codexa Static Analysis & Security Auditing CLI v3.6.0 (AST & CycloneDX Engine)");
+      console.log("Codexa Static Analysis & Security Auditing CLI v3.6.1 (AST, JUnit & CycloneDX Engine)");
       break;
     default:
       console.error(`Unknown command: '${cmd}'. Run 'codexa help' for available commands.`);
