@@ -528,3 +528,52 @@ test("Suppression & License v3.6: support wildcard .codexaignore and dual SPDX O
   assert.strictEqual(dual.type, "PERMISSIVE_DUAL");
   assert.strictEqual(dual.copyleft, false);
 });
+
+test("Precision Engine: eliminate false positives on comments, hardened parsers, static commands, and harmless prose", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-precision-"));
+
+  // 1. Comments & docstrings must NOT trigger rules
+  fs.writeFileSync(path.join(tmpDir, "comments.js"), `
+    // SELECT * FROM users WHERE id = ' + req.query.id
+    /* child_process.exec(req.body.cmd) */
+    const msg = "Select user from list + " + extra;
+    const ok = fs.existsSync("./config.json") ? JSON.parse("{}") : {};
+  `);
+
+  // 2. Hardened XML parser must NOT trigger CR-XXE-001
+  fs.writeFileSync(path.join(tmpDir, "SafeXml.java"), `
+    DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+    dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+  `);
+
+  // 3. Authenticated Next.js Server Action must NOT trigger CR-RSC-001
+  fs.writeFileSync(path.join(tmpDir, "safeAction.ts"), `
+    'use server';
+    import { auth } from '@/auth';
+    export async function updateName(name: string) {
+      const session = await auth();
+      if (!session) throw new Error('Unauthorized');
+    }
+  `);
+
+  // 4. Static safe command & non-ReDoS alternation regex must NOT trigger
+  fs.writeFileSync(path.join(tmpDir, "safeUtil.js"), `
+    const { execSync } = require("child_process");
+    const sha = execSync("git rev-parse --short HEAD");
+    const tokenRe = /([a-zA-Z_]+)|([0-9]+)/;
+    const x = Math.random() * 100; // UI jitter, non-secret
+  `);
+
+  const result = scanProject(tmpDir);
+  assert.strictEqual(result.findings.length, 0, `Expected 0 false positives, got: ${JSON.stringify(result.findings)}`);
+
+  // 5. Real multi-line variable-flow SQLi MUST still trigger CR-SQL-001
+  fs.writeFileSync(path.join(tmpDir, "RealVuln.java"), `
+    String query = "SELECT * FROM accounts WHERE owner = '" + ownerId + "'";
+    stmt.executeQuery(query);
+  `);
+  const vulnResult = scanProject(tmpDir);
+  assert(vulnResult.findings.some(f => f.ruleId === "CR-SQL-001"), "Expected true SQLi variable flow detection");
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
