@@ -61,7 +61,7 @@ class WorkerPoolScanner {
 
     // Spin up concurrent worker lanes
     const workerPromises = [];
-    const poolSize = Math.min(this.concurrency, Math.max(1, files.length));
+    const poolSize = Math.min(this.concurrency, Math.max(1, activeFiles.length));
 
     for (let i = 0; i < poolSize; i++) {
       workerPromises.push(worker());
@@ -71,6 +71,7 @@ class WorkerPoolScanner {
 
     return {
       filesScanned: completed,
+      skippedFiles: files.length - activeFiles.length,
       linesScanned,
       findings,
       durationMs: Date.now() - startTime,
