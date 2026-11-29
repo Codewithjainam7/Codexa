@@ -13,24 +13,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
  * CR-K8S-002: Kubernetes Secrets Exposed via Environment Variables.
- * Detects secrets mapped into containers as environment variables via secretKeyRef or envFrom,
- * which leak into /proc, child processes, log aggregators, and container inspection.
  */
 @Component
 public class KubernetesSecretsEnvRule implements AnalysisRule {
-
-    private static final Pattern SECRET_ENV_PATTERN = Pattern.compile(
-            "(?i)valueFrom\\s*:\\s*\\r?\\n?\\s*secretKeyRef\\s*:"
-    );
-
-    private static final Pattern ENV_FROM_SECRET_PATTERN = Pattern.compile(
-            "(?i)envFrom\\s*:\\s*\\r?\\n?\\s*-\\s*secretRef\\s*:"
-    );
 
     @Override
     public String getRuleId() {
@@ -53,33 +42,33 @@ public class KubernetesSecretsEnvRule implements AnalysisRule {
     }
 
     @Override
-    public Confidence getConfidence() {
+    public Confidence getDefaultConfidence() {
         return Confidence.HIGH;
     }
 
     @Override
-    public String getDescription() {
-        return "Injecting Kubernetes secrets into container environment variables exposes credentials to all child processes, system crash dumps, /proc/$PID/environ inspection, and diagnostic log streams.";
+    public String getOwaspMapping() {
+        return "A05:2021 - Security Misconfiguration";
     }
 
     @Override
-    public String getRemediation() {
-        return "Mount secrets into containers as read-only volume files (secret volume with defaultMode: 0400) or utilize the Secrets Store CSI Driver instead of environment variables.";
+    public boolean isRepositoryWide() {
+        return true;
     }
 
     @Override
-    public List<RuleFinding> analyze(RuleContext context) {
+    public List<RuleFinding> evaluate(RuleContext context) {
         List<RuleFinding> findings = new ArrayList<>();
-        if (context == null || context.getProjectDirectory() == null) {
+        Path stagingDir = context != null ? context.getStagingDirectory() : null;
+        if (stagingDir == null || !Files.exists(stagingDir)) {
             return findings;
         }
 
-        try (Stream<Path> paths = Files.walk(context.getProjectDirectory())) {
+        try (Stream<Path> paths = Files.walk(stagingDir)) {
             paths.filter(Files::isRegularFile)
                  .filter(this::isKubernetesManifest)
-                 .forEach(path -> scanFile(path, context, findings));
-        } catch (IOException e) {
-            // Ignore unreadable paths
+                 .forEach(path -> scanFile(path, stagingDir, findings));
+        } catch (IOException ignored) {
         }
 
         return findings;
@@ -90,15 +79,13 @@ public class KubernetesSecretsEnvRule implements AnalysisRule {
         return filename.endsWith(".yaml") || filename.endsWith(".yml");
     }
 
-    private void scanFile(Path path, RuleContext context, List<RuleFinding> findings) {
+    private void scanFile(Path path, Path stagingDir, List<RuleFinding> findings) {
         try {
             String content = Files.readString(path);
-            String relPath = context.getProjectDirectory().relativize(path).toString().replace('\\', '/');
-
-            // Quick check if file looks like a k8s manifest
             if (!content.contains("apiVersion") && !content.contains("kind:")) {
                 return;
             }
+            String relPath = stagingDir.relativize(path).toString().replace('\\', '/');
 
             String[] lines = content.split("\\r?\\n");
             for (int i = 0; i < lines.length; i++) {
@@ -109,20 +96,23 @@ public class KubernetesSecretsEnvRule implements AnalysisRule {
                 if ((line.contains("secretKeyRef:") || line.contains("secretRef:")) && !line.contains("{{- if")) {
                     findings.add(RuleFinding.builder()
                             .ruleId(getRuleId())
-                            .ruleName(getName())
                             .category(getCategory())
                             .severity(getSeverity())
-                            .confidence(getConfidence())
+                            .confidence(getDefaultConfidence())
+                            .title("Kubernetes Secret Referenced in Environment Variables")
+                            .description("Injecting Kubernetes secrets into container environment variables exposes credentials to child processes, crash dumps, and /proc/$PID/environ.")
+                            .impact("Potential credential disclosure across subprocesses and runtime diagnostics.")
+                            .remediation("Mount secrets as read-only volume files (defaultMode: 0400) or use the Secrets Store CSI Driver.")
+                            .owaspMapping(getOwaspMapping())
                             .filePath(relPath)
-                            .lineNumber(i + 1)
-                            .snippet(line.trim())
-                            .message("Secret referenced in container environment configuration. Secrets in env vars are visible across all subprocesses and crash dumps.")
-                            .remediation(getRemediation())
+                            .startLine(i + 1)
+                            .endLine(i + 1)
+                            .evidence(line)
+                            .references(List.of("https://cwe.mitre.org/data/definitions/526.html"))
                             .build());
                 }
             }
-        } catch (IOException e) {
-            // Ignore unreadable file
+        } catch (IOException ignored) {
         }
     }
 }

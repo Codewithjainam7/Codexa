@@ -18,8 +18,6 @@ import java.util.stream.Stream;
 
 /**
  * CR-THREAD-001: ThreadLocal Context Leak & Security Context Crossover.
- * Detects ThreadLocal usage in web servlet/thread pool environments without corresponding .remove() cleanup,
- * which leaks security credentials and tenant context across recycled worker threads.
  */
 @Component
 public class ThreadLocalLeakRule implements AnalysisRule {
@@ -53,64 +51,68 @@ public class ThreadLocalLeakRule implements AnalysisRule {
     }
 
     @Override
-    public Confidence getConfidence() {
+    public Confidence getDefaultConfidence() {
         return Confidence.HIGH;
     }
 
     @Override
-    public String getDescription() {
-        return "Detects ThreadLocal instances used without definitive cleanup (.remove()) inside finally blocks. In thread-pooled servlet containers, recycled threads retain prior state, leaking authentication context or tenant data.";
+    public String getOwaspMapping() {
+        return "A04:2021 - Insecure Design";
     }
 
     @Override
-    public String getRemediation() {
-        return "Always invoke ThreadLocal.remove() inside a finally block or implement AutoCloseable with try-with-resources to clear state.";
+    public boolean isRepositoryWide() {
+        return true;
     }
 
     @Override
-    public List<RuleFinding> analyze(RuleContext context) {
+    public List<RuleFinding> evaluate(RuleContext context) {
         List<RuleFinding> findings = new ArrayList<>();
-        if (context == null || context.getProjectDirectory() == null) {
+        Path stagingDir = context != null ? context.getStagingDirectory() : null;
+        if (stagingDir == null || !Files.exists(stagingDir)) {
             return findings;
         }
 
-        try (Stream<Path> paths = Files.walk(context.getProjectDirectory())) {
+        try (Stream<Path> paths = Files.walk(stagingDir)) {
             paths.filter(Files::isRegularFile)
                  .filter(p -> p.getFileName().toString().endsWith(".java"))
-                 .forEach(path -> scanFile(path, context, findings));
-        } catch (IOException e) {
-            // Ignore unreadable paths
+                 .forEach(path -> scanFile(path, stagingDir, findings));
+        } catch (IOException ignored) {
         }
 
         return findings;
     }
 
-    private void scanFile(Path path, RuleContext context, List<RuleFinding> findings) {
+    private void scanFile(Path path, Path stagingDir, List<RuleFinding> findings) {
         try {
+            String relPath = stagingDir.relativize(path).toString().replace('\\', '/');
+            if (relPath.toLowerCase().contains("/test/") || relPath.toLowerCase().contains("rules/")) {
+                return;
+            }
             String content = Files.readString(path);
             if (!content.contains("ThreadLocal")) {
                 return;
             }
 
-            String relPath = context.getProjectDirectory().relativize(path).toString().replace('\\', '/');
-
-            // If file declares ThreadLocal but lacks .remove() or clearContext()
             if (THREAD_LOCAL_DECL.matcher(content).find() && !THREAD_LOCAL_REMOVE.matcher(content).find()) {
                 findings.add(RuleFinding.builder()
                         .ruleId(getRuleId())
-                        .ruleName(getName())
                         .category(getCategory())
                         .severity(getSeverity())
-                        .confidence(getConfidence())
+                        .confidence(getDefaultConfidence())
+                        .title("ThreadLocal Declared Without Lifecycle Cleanup")
+                        .description("Class declares ThreadLocal state without any .remove() or clearContext() cleanup invocations, risking cross-tenant context contamination and memory leaks across worker thread pools.")
+                        .impact("Recycled servlet threads may expose previous user/tenant authentication context.")
+                        .remediation("Always invoke ThreadLocal.remove() inside a finally block.")
+                        .owaspMapping(getOwaspMapping())
                         .filePath(relPath)
-                        .lineNumber(1)
-                        .snippet("ThreadLocal declared without cleanup")
-                        .message("Class declares ThreadLocal state but contains no .remove() or clearContext() invocations, risking cross-tenant data contamination.")
-                        .remediation(getRemediation())
+                        .startLine(1)
+                        .endLine(1)
+                        .evidence("ThreadLocal declared without .remove() cleanup")
+                        .references(List.of("https://cwe.mitre.org/data/definitions/404.html"))
                         .build());
             }
-        } catch (IOException e) {
-            // Ignore unreadable file
+        } catch (IOException ignored) {
         }
     }
 }

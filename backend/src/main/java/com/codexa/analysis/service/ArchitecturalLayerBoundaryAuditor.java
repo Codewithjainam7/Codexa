@@ -18,13 +18,12 @@ import java.util.stream.Stream;
 
 /**
  * CR-ARCH-002: Architectural Layer Boundary Inversion & Controller-to-DAO Direct Coupling.
- * Audits enterprise codebase layering rules: Controllers bypassing Service layer to directly invoke Repositories/DAOs.
  */
 @Service
 public class ArchitecturalLayerBoundaryAuditor implements AnalysisRule {
 
     private static final Pattern CONTROLLER_ANNOTATION = Pattern.compile(
-            "@(RestController|Controller)"
+            "@(RestController|Controller)\\b"
     );
 
     private static final Pattern DIRECT_REPOSITORY_IMPORT = Pattern.compile(
@@ -56,67 +55,76 @@ public class ArchitecturalLayerBoundaryAuditor implements AnalysisRule {
     }
 
     @Override
-    public Confidence getConfidence() {
+    public Confidence getDefaultConfidence() {
         return Confidence.HIGH;
     }
 
     @Override
-    public String getDescription() {
-        return "Detects presentation layer controllers directly injecting and coupling to database repositories or DAOs, bypassing intermediate service domain logic and violating clean tiered architecture.";
+    public String getOwaspMapping() {
+        return "Clean Architecture / Separation of Concerns";
     }
 
     @Override
-    public String getRemediation() {
-        return "Mediate database operations through a dedicated domain Service layer. Controllers should only interact with application and domain services.";
+    public boolean isRepositoryWide() {
+        return true;
     }
 
     @Override
-    public List<RuleFinding> analyze(RuleContext context) {
+    public List<RuleFinding> evaluate(RuleContext context) {
         List<RuleFinding> findings = new ArrayList<>();
-        if (context == null || context.getProjectDirectory() == null) {
+        Path stagingDir = context != null ? context.getStagingDirectory() : null;
+        if (stagingDir == null || !Files.exists(stagingDir)) {
             return findings;
         }
 
-        try (Stream<Path> paths = Files.walk(context.getProjectDirectory())) {
+        try (Stream<Path> paths = Files.walk(stagingDir)) {
             paths.filter(Files::isRegularFile)
                  .filter(p -> p.getFileName().toString().endsWith(".java"))
-                 .forEach(path -> scanJavaFile(path, context, findings));
-        } catch (IOException e) {
-            // Ignore unreadable paths
+                 .forEach(path -> scanJavaFile(path, stagingDir, findings));
+        } catch (IOException ignored) {
         }
 
         return findings;
     }
 
-    private void scanJavaFile(Path path, RuleContext context, List<RuleFinding> findings) {
+    private void scanJavaFile(Path path, Path stagingDir, List<RuleFinding> findings) {
         try {
+            String relPath = stagingDir.relativize(path).toString().replace('\\', '/');
+            if (relPath.toLowerCase().contains("/test/") || relPath.toLowerCase().contains("rules/")) {
+                return;
+            }
+
             String content = Files.readString(path);
             if (!CONTROLLER_ANNOTATION.matcher(content).find() && !path.getFileName().toString().endsWith("Controller.java")) {
                 return;
             }
 
-            String relPath = context.getProjectDirectory().relativize(path).toString().replace('\\', '/');
             String[] lines = content.split("\\r?\\n");
-
             for (int i = 0; i < lines.length; i++) {
-                String line = lines[i];
+                String line = lines[i].trim();
+                if (line.startsWith("//") || line.startsWith("*")) {
+                    continue;
+                }
                 if (DIRECT_REPOSITORY_IMPORT.matcher(line).find() || DIRECT_REPOSITORY_INJECTION.matcher(line).find()) {
                     findings.add(RuleFinding.builder()
                             .ruleId(getRuleId())
-                            .ruleName(getName())
                             .category(getCategory())
                             .severity(getSeverity())
-                            .confidence(getConfidence())
+                            .confidence(getDefaultConfidence())
+                            .title("Controller Directly Injects Repository/DAO Layer")
+                            .description("Presentation controller directly imports or injects database Repository/DAO components, bypassing domain service boundaries.")
+                            .impact("Tight coupling, duplicated domain logic, and bypassed service authorization/transactional boundaries.")
+                            .remediation("Mediate persistence access exclusively through dedicated Service components.")
+                            .owaspMapping(getOwaspMapping())
                             .filePath(relPath)
-                            .lineNumber(i + 1)
-                            .snippet(line.trim())
-                            .message("Controller directly references and injects Repository/DAO layer, violating architectural separation of concerns.")
-                            .remediation(getRemediation())
+                            .startLine(i + 1)
+                            .endLine(i + 1)
+                            .evidence(line)
+                            .references(List.of("https://cwe.mitre.org/data/definitions/1061.html"))
                             .build());
                 }
             }
-        } catch (IOException e) {
-            // Ignore unreadable file
+        } catch (IOException ignored) {
         }
     }
 }

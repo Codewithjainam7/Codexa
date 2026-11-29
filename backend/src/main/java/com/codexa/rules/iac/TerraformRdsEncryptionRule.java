@@ -18,8 +18,6 @@ import java.util.stream.Stream;
 
 /**
  * CR-IAC-010: Terraform Unencrypted RDS Storage & Disabled KMS Rotation.
- * Detects aws_db_instance without storage_encrypted = true, publicly_accessible = true,
- * or aws_kms_key with enable_key_rotation = false.
  */
 @Component
 public class TerraformRdsEncryptionRule implements AnalysisRule {
@@ -61,33 +59,33 @@ public class TerraformRdsEncryptionRule implements AnalysisRule {
     }
 
     @Override
-    public Confidence getConfidence() {
+    public Confidence getDefaultConfidence() {
         return Confidence.HIGH;
     }
 
     @Override
-    public String getDescription() {
-        return "Detects unencrypted RDS database storage, publicly accessible database instances, and KMS customer managed keys with annual automatic rotation disabled in Terraform configurations.";
+    public String getOwaspMapping() {
+        return "A02:2021 - Cryptographic Failures";
     }
 
     @Override
-    public String getRemediation() {
-        return "Set storage_encrypted = true and associate a customer-managed KMS key. Set publicly_accessible = false and set enable_key_rotation = true on aws_kms_key.";
+    public boolean isRepositoryWide() {
+        return true;
     }
 
     @Override
-    public List<RuleFinding> analyze(RuleContext context) {
+    public List<RuleFinding> evaluate(RuleContext context) {
         List<RuleFinding> findings = new ArrayList<>();
-        if (context == null || context.getProjectDirectory() == null) {
+        Path stagingDir = context != null ? context.getStagingDirectory() : null;
+        if (stagingDir == null || !Files.exists(stagingDir)) {
             return findings;
         }
 
-        try (Stream<Path> paths = Files.walk(context.getProjectDirectory())) {
+        try (Stream<Path> paths = Files.walk(stagingDir)) {
             paths.filter(Files::isRegularFile)
                  .filter(this::isTerraformFile)
-                 .forEach(path -> scanFile(path, context, findings));
-        } catch (IOException e) {
-            // Ignore unreadable paths
+                 .forEach(path -> scanFile(path, stagingDir, findings));
+        } catch (IOException ignored) {
         }
 
         return findings;
@@ -98,70 +96,55 @@ public class TerraformRdsEncryptionRule implements AnalysisRule {
         return filename.endsWith(".tf") || filename.endsWith(".tfvars");
     }
 
-    private void scanFile(Path path, RuleContext context, List<RuleFinding> findings) {
+    private void scanFile(Path path, Path stagingDir, List<RuleFinding> findings) {
         try {
             String content = Files.readString(path);
-            String relPath = context.getProjectDirectory().relativize(path).toString().replace('\\', '/');
+            String relPath = stagingDir.relativize(path).toString().replace('\\', '/');
 
             String[] lines = content.split("\\r?\\n");
             for (int i = 0; i < lines.length; i++) {
-                String line = lines[i];
+                String line = lines[i].trim();
+                if (line.startsWith("#") || line.startsWith("//")) {
+                    continue;
+                }
                 if (UNENCRYPTED_RDS.matcher(line).find()) {
-                    findings.add(RuleFinding.builder()
-                            .ruleId(getRuleId())
-                            .ruleName(getName())
-                            .category(getCategory())
-                            .severity(getSeverity())
-                            .confidence(getConfidence())
-                            .filePath(relPath)
-                            .lineNumber(i + 1)
-                            .snippet(line.trim())
-                            .message("RDS database instance explicitly disables storage encryption.")
-                            .remediation("Set storage_encrypted = true with a valid kms_key_id.")
-                            .build());
+                    findings.add(buildFinding(Severity.HIGH, "RDS Storage Encryption Disabled",
+                            "RDS database instance explicitly disables storage encryption.",
+                            "Set storage_encrypted = true with a valid kms_key_id.", relPath, i + 1, line));
                 } else if (PUBLIC_RDS.matcher(line).find()) {
-                    findings.add(RuleFinding.builder()
-                            .ruleId(getRuleId())
-                            .ruleName(getName())
-                            .category(getCategory())
-                            .severity(Severity.CRITICAL)
-                            .confidence(Confidence.HIGH)
-                            .filePath(relPath)
-                            .lineNumber(i + 1)
-                            .snippet(line.trim())
-                            .message("RDS database instance is configured to be publicly accessible from the internet.")
-                            .remediation("Set publicly_accessible = false and place database inside private VPC subnets.")
-                            .build());
+                    findings.add(buildFinding(Severity.CRITICAL, "RDS Instance Publicly Accessible",
+                            "RDS database instance is configured to be publicly accessible from the internet.",
+                            "Set publicly_accessible = false and place database inside private VPC subnets.", relPath, i + 1, line));
                 } else if (KMS_NO_ROTATION.matcher(line).find()) {
-                    findings.add(RuleFinding.builder()
-                            .ruleId(getRuleId())
-                            .ruleName(getName())
-                            .category(getCategory())
-                            .severity(Severity.MEDIUM)
-                            .confidence(Confidence.HIGH)
-                            .filePath(relPath)
-                            .lineNumber(i + 1)
-                            .snippet(line.trim())
-                            .message("AWS KMS Key has automatic key rotation disabled.")
-                            .remediation("Set enable_key_rotation = true to ensure annual cryptographic key rotation.")
-                            .build());
+                    findings.add(buildFinding(Severity.MEDIUM, "AWS KMS Key Automatic Rotation Disabled",
+                            "AWS KMS Key has automatic annual key rotation disabled.",
+                            "Set enable_key_rotation = true on aws_kms_key.", relPath, i + 1, line));
                 } else if (SHORT_KMS_DELETION.matcher(line).find()) {
-                    findings.add(RuleFinding.builder()
-                            .ruleId(getRuleId())
-                            .ruleName(getName())
-                            .category(getCategory())
-                            .severity(Severity.MEDIUM)
-                            .confidence(Confidence.HIGH)
-                            .filePath(relPath)
-                            .lineNumber(i + 1)
-                            .snippet(line.trim())
-                            .message("AWS KMS Key deletion window is less than the 7-day safety threshold, risking accidental data loss.")
-                            .remediation("Set deletion_window_in_days to at least 7 days (recommended 30 days).")
-                            .build());
+                    findings.add(buildFinding(Severity.MEDIUM, "AWS KMS Key Deletion Window Below Threshold",
+                            "AWS KMS Key deletion window is less than the 7-day safety threshold, risking accidental data loss.",
+                            "Set deletion_window_in_days to at least 7 days (recommended 30 days).", relPath, i + 1, line));
                 }
             }
-        } catch (IOException e) {
-            // Ignore unreadable file
+        } catch (IOException ignored) {
         }
+    }
+
+    private RuleFinding buildFinding(Severity severity, String title, String desc, String rem, String file, int line, String evidence) {
+        return RuleFinding.builder()
+                .ruleId(getRuleId())
+                .category(getCategory())
+                .severity(severity)
+                .confidence(getDefaultConfidence())
+                .title(title)
+                .description(desc)
+                .impact("Potential exposure or permanent cryptoshredding loss of persistent database data.")
+                .remediation(rem)
+                .owaspMapping(getOwaspMapping())
+                .filePath(file)
+                .startLine(line)
+                .endLine(line)
+                .evidence(evidence)
+                .references(List.of("https://cwe.mitre.org/data/definitions/311.html"))
+                .build();
     }
 }

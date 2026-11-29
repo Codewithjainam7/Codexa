@@ -19,7 +19,7 @@ import java.util.stream.Stream;
 /**
  * CR-CORS-002: Insecure CORS Wildcard with Credentials / Origin Reflection.
  * Detects Access-Control-Allow-Origin: * combined with Access-Control-Allow-Credentials: true,
- * or arbitrary request origin reflection allowing cross-origin credential exfiltration.
+ * arbitrary origin reflection, or Express cors({ origin: true, credentials: true }).
  */
 @Component
 public class CorsCredentialsLeakRule implements AnalysisRule {
@@ -58,98 +58,117 @@ public class CorsCredentialsLeakRule implements AnalysisRule {
     }
 
     @Override
-    public Confidence getConfidence() {
+    public Confidence getDefaultConfidence() {
         return Confidence.HIGH;
     }
 
     @Override
-    public String getDescription() {
-        return "Detects CORS configurations that reflect arbitrary client Origin headers or combine wildcard origin with Allow-Credentials=true, permitting malicious third-party origins to steal authenticated session tokens and confidential data via cross-origin fetch requests.";
+    public String getOwaspMapping() {
+        return "A01:2021 - Broken Access Control";
     }
 
     @Override
-    public String getRemediation() {
-        return "Enforce strict allowlists of trusted domains using anchored exact-match regular expressions or explicit hostname lookups. Never echo back arbitrary Origin headers when Allow-Credentials is true.";
+    public boolean isRepositoryWide() {
+        return true;
     }
 
     @Override
-    public List<RuleFinding> analyze(RuleContext context) {
+    public List<RuleFinding> evaluate(RuleContext context) {
         List<RuleFinding> findings = new ArrayList<>();
-        if (context == null || context.getProjectDirectory() == null) {
+        Path stagingDir = context != null ? context.getStagingDirectory() : null;
+        if (stagingDir == null || !Files.exists(stagingDir)) {
             return findings;
         }
 
-        try (Stream<Path> paths = Files.walk(context.getProjectDirectory())) {
+        try (Stream<Path> paths = Files.walk(stagingDir)) {
             paths.filter(Files::isRegularFile)
-                 .filter(this::isApplicableSourceFile)
-                 .forEach(path -> scanFile(path, context, findings));
-        } catch (IOException e) {
-            // Ignore unreadable paths
+                 .filter(p -> isApplicableSourceFile(p, stagingDir))
+                 .forEach(path -> scanFile(path, stagingDir, findings));
+        } catch (IOException ignored) {
         }
 
         return findings;
     }
 
-    private boolean isApplicableSourceFile(Path path) {
+    private boolean isApplicableSourceFile(Path path, Path stagingDir) {
+        String rel = stagingDir.relativize(path).toString().replace('\\', '/').toLowerCase();
+        if (rel.contains("/test/") || rel.contains("/tests/") || rel.contains("node_modules/") || rel.contains("rules/")) {
+            return false;
+        }
         String filename = path.getFileName().toString().toLowerCase();
         return filename.endsWith(".js") || filename.endsWith(".ts")
                 || filename.endsWith(".java") || filename.endsWith(".py")
                 || filename.endsWith(".go") || filename.endsWith(".cs");
     }
 
-    private void scanFile(Path path, RuleContext context, List<RuleFinding> findings) {
+    private void scanFile(Path path, Path stagingDir, List<RuleFinding> findings) {
         try {
             String content = Files.readString(path);
-            String relPath = context.getProjectDirectory().relativize(path).toString().replace('\\', '/');
+            String relPath = stagingDir.relativize(path).toString().replace('\\', '/');
+            String remediation = "Enforce strict domain allowlists with anchored hostname lookups. Never reflect arbitrary Origin headers alongside Allow-Credentials=true.";
 
             if (CORS_WILDCARD_CREDENTIALS.matcher(content).find()) {
                 findings.add(RuleFinding.builder()
                         .ruleId(getRuleId())
-                        .ruleName(getName())
                         .category(getCategory())
                         .severity(getSeverity())
-                        .confidence(getConfidence())
+                        .confidence(getDefaultConfidence())
+                        .title("Wildcard CORS Combined with Allow-Credentials")
+                        .description("Wildcard Access-Control-Allow-Origin is paired with Access-Control-Allow-Credentials: true, risking cross-origin credential theft.")
+                        .impact("Unauthorized third-party origins may invoke authenticated requests and read sensitive payloads.")
+                        .remediation(remediation)
+                        .owaspMapping(getOwaspMapping())
                         .filePath(relPath)
-                        .lineNumber(1)
-                        .snippet("Access-Control-Allow-Origin: * with Access-Control-Allow-Credentials: true")
-                        .message("Wildcard CORS origin is combined with Access-Control-Allow-Credentials: true, exposing authenticated responses to any origin.")
-                        .remediation(getRemediation())
+                        .startLine(1)
+                        .endLine(1)
+                        .evidence("Access-Control-Allow-Origin: * with Access-Control-Allow-Credentials: true")
+                        .references(List.of("https://cwe.mitre.org/data/definitions/942.html"))
                         .build());
             }
 
             String[] lines = content.split("\\r?\\n");
             for (int i = 0; i < lines.length; i++) {
-                String line = lines[i];
-                if (REFLECT_ORIGIN_CREDENTIALS.matcher(line).find()) {
+                String trimmed = lines[i].trim();
+                if (trimmed.startsWith("//") || trimmed.startsWith("#") || trimmed.startsWith("*")) {
+                    continue;
+                }
+                if (REFLECT_ORIGIN_CREDENTIALS.matcher(trimmed).find()) {
                     findings.add(RuleFinding.builder()
                             .ruleId(getRuleId())
-                            .ruleName(getName())
                             .category(getCategory())
                             .severity(getSeverity())
-                            .confidence(getConfidence())
+                            .confidence(getDefaultConfidence())
+                            .title("CORS Origin Header Reflection")
+                            .description("CORS Access-Control-Allow-Origin dynamically echoes an unvalidated client Origin header.")
+                            .impact("Any external website can make credentialed requests and exfiltrate sensitive user responses.")
+                            .remediation(remediation)
+                            .owaspMapping(getOwaspMapping())
                             .filePath(relPath)
-                            .lineNumber(i + 1)
-                            .snippet(line.trim())
-                            .message("CORS Access-Control-Allow-Origin dynamically reflects the unvalidated incoming request Origin header.")
-                            .remediation(getRemediation())
+                            .startLine(i + 1)
+                            .endLine(i + 1)
+                            .evidence(trimmed)
+                            .references(List.of("https://cwe.mitre.org/data/definitions/942.html"))
                             .build());
-                } else if (WEAK_ORIGIN_REGEX.matcher(line).find()) {
+                } else if (WEAK_ORIGIN_REGEX.matcher(trimmed).find()) {
                     findings.add(RuleFinding.builder()
                             .ruleId(getRuleId())
-                            .ruleName(getName())
                             .category(getCategory())
                             .severity(Severity.MEDIUM)
                             .confidence(Confidence.HIGH)
+                            .title("Weak CORS Origin Validation Pattern")
+                            .description("CORS origin validation relies on unanchored substring/suffix checks or permissive 'origin: true' with credentials.")
+                            .impact("Bypassable origin filtering via lookalike domains (e.g. evilexample.com).")
+                            .remediation("Validate origin hostname strictly against an exact allowlist set.")
+                            .owaspMapping(getOwaspMapping())
                             .filePath(relPath)
-                            .lineNumber(i + 1)
-                            .snippet(line.trim())
-                            .message("Weak CORS Origin validation check using substring or unanchored suffix matching permits attacker domains like evil-target.com.")
-                            .remediation("Validate origin hostname strictly against an allowlist set or anchor domain regex with ^ and $.")
+                            .startLine(i + 1)
+                            .endLine(i + 1)
+                            .evidence(trimmed)
+                            .references(List.of("https://cwe.mitre.org/data/definitions/942.html"))
                             .build());
                 }
             }
-        } catch (IOException e) {
-            // Ignore unreadable file
+        } catch (IOException ignored) {
         }
     }
 }

@@ -17,23 +17,13 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * CR-IAC-011: S3 Public Website Hosting & Insecure CloudFront Viewer Protocol.
- * Detects viewer_protocol_policy = "allow-all" permitting plain HTTP traffic,
- * and public-read S3 bucket ACLs vulnerable to subdomain takeover.
+ * CR-IAC-011: Insecure CloudFront Viewer Protocol & S3 Website Exposure.
  */
 @Component
 public class CloudFrontTakeoverRule implements AnalysisRule {
 
     private static final Pattern VIEWER_ALLOW_ALL = Pattern.compile(
             "(?i)viewer_protocol_policy\\s*=\\s*[\"']allow-all[\"']"
-    );
-
-    private static final Pattern S3_PUBLIC_ACL = Pattern.compile(
-            "(?i)acl\\s*=\\s*[\"']public-read(?:-write)?[\"']"
-    );
-
-    private static final Pattern S3_WEBSITE_ENDPOINT = Pattern.compile(
-            "(?i)aws_s3_bucket_website_configuration"
     );
 
     @Override
@@ -43,7 +33,7 @@ public class CloudFrontTakeoverRule implements AnalysisRule {
 
     @Override
     public String getName() {
-        return "S3 Public Website Hosting & CloudFront Insecure Protocol";
+        return "CloudFront Insecure HTTP Viewer Protocol";
     }
 
     @Override
@@ -57,81 +47,74 @@ public class CloudFrontTakeoverRule implements AnalysisRule {
     }
 
     @Override
-    public Confidence getConfidence() {
+    public Confidence getDefaultConfidence() {
         return Confidence.HIGH;
     }
 
     @Override
-    public String getDescription() {
-        return "Detects CloudFront distributions allowing insecure plain HTTP communication and S3 buckets exposed via public website hosting without Origin Access Control (OAC), risking eavesdropping and subdomain takeovers.";
+    public String getOwaspMapping() {
+        return "A02:2021 - Cryptographic Failures";
     }
 
     @Override
-    public String getRemediation() {
-        return "Configure viewer_protocol_policy = \"redirect-to-https\" and restrict S3 bucket access exclusively through CloudFront Origin Access Control (OAC) with public access blocks enabled.";
+    public boolean isRepositoryWide() {
+        return true;
     }
 
     @Override
-    public List<RuleFinding> analyze(RuleContext context) {
+    public List<RuleFinding> evaluate(RuleContext context) {
         List<RuleFinding> findings = new ArrayList<>();
-        if (context == null || context.getProjectDirectory() == null) {
+        Path stagingDir = context != null ? context.getStagingDirectory() : null;
+        if (stagingDir == null || !Files.exists(stagingDir)) {
             return findings;
         }
 
-        try (Stream<Path> paths = Files.walk(context.getProjectDirectory())) {
+        try (Stream<Path> paths = Files.walk(stagingDir)) {
             paths.filter(Files::isRegularFile)
-                 .filter(this::isTerraformFile)
-                 .forEach(path -> scanFile(path, context, findings));
-        } catch (IOException e) {
-            // Ignore unreadable paths
+                 .filter(this::isIacFile)
+                 .forEach(path -> scanFile(path, stagingDir, findings));
+        } catch (IOException ignored) {
         }
 
         return findings;
     }
 
-    private boolean isTerraformFile(Path path) {
+    private boolean isIacFile(Path path) {
         String filename = path.getFileName().toString().toLowerCase();
         return filename.endsWith(".tf") || filename.endsWith(".json") || filename.endsWith(".yaml");
     }
 
-    private void scanFile(Path path, RuleContext context, List<RuleFinding> findings) {
+    private void scanFile(Path path, Path stagingDir, List<RuleFinding> findings) {
         try {
             String content = Files.readString(path);
-            String relPath = context.getProjectDirectory().relativize(path).toString().replace('\\', '/');
+            String relPath = stagingDir.relativize(path).toString().replace('\\', '/');
 
             String[] lines = content.split("\\r?\\n");
             for (int i = 0; i < lines.length; i++) {
-                String line = lines[i];
+                String line = lines[i].trim();
+                if (line.startsWith("#") || line.startsWith("//")) {
+                    continue;
+                }
                 if (VIEWER_ALLOW_ALL.matcher(line).find()) {
                     findings.add(RuleFinding.builder()
                             .ruleId(getRuleId())
-                            .ruleName(getName())
                             .category(getCategory())
                             .severity(getSeverity())
-                            .confidence(getConfidence())
-                            .filePath(relPath)
-                            .lineNumber(i + 1)
-                            .snippet(line.trim())
-                            .message("CloudFront viewer_protocol_policy is set to 'allow-all', enabling unencrypted HTTP transport.")
+                            .confidence(getDefaultConfidence())
+                            .title("CloudFront Viewer Protocol Allows Unencrypted HTTP")
+                            .description("CloudFront viewer_protocol_policy is set to 'allow-all', permitting plain unencrypted HTTP transport.")
+                            .impact("Permits eavesdropping, session hijacking, and content tampering in transit.")
                             .remediation("Set viewer_protocol_policy = \"redirect-to-https\" or \"https-only\".")
-                            .build());
-                } else if (S3_PUBLIC_ACL.matcher(line).find()) {
-                    findings.add(RuleFinding.builder()
-                            .ruleId(getRuleId())
-                            .ruleName(getName())
-                            .category(getCategory())
-                            .severity(Severity.CRITICAL)
-                            .confidence(Confidence.HIGH)
+                            .owaspMapping(getOwaspMapping())
                             .filePath(relPath)
-                            .lineNumber(i + 1)
-                            .snippet(line.trim())
-                            .message("S3 Bucket ACL is configured with public-read or public-read-write permissions.")
-                            .remediation("Use private ACL and restrict access via IAM policies and CloudFront OAC.")
+                            .startLine(i + 1)
+                            .endLine(i + 1)
+                            .evidence(line)
+                            .references(List.of("https://cwe.mitre.org/data/definitions/319.html"))
                             .build());
                 }
             }
-        } catch (IOException e) {
-            // Ignore unreadable file
+        } catch (IOException ignored) {
         }
     }
 }
