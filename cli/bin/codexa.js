@@ -14,6 +14,7 @@ const { generateCsvReport } = require("../src/csvExporter");
 const { generateMarkdownReport } = require("../src/markdownReport");
 const { generateHtmlReport } = require("../src/htmlReport");
 const { generateJunitReport } = require("../src/junitReporter");
+const { CycloneDxSbomGenerator } = require("../src/sbomGenerator");
 const { runDoctor } = require("../src/doctor");
 const { startLspServer } = require("../src/lsp");
 const { RULES } = require("../src/rules");
@@ -132,7 +133,42 @@ async function handleScan(scanArgs) {
 }
 
 async function handleSbom(sbomArgs) {
-  const targetPath = sbomArgs[0] || ".";
+  let targetPath = ".";
+  let format = "summary";
+  let outputFile = null;
+
+  for (let i = 0; i < sbomArgs.length; i++) {
+    const a = sbomArgs[i];
+    if (a === "--format" && sbomArgs[i + 1]) {
+      format = sbomArgs[++i].toLowerCase();
+    } else if (a === "--output" && sbomArgs[i + 1]) {
+      outputFile = sbomArgs[++i];
+    } else if (!a.startsWith("-")) {
+      targetPath = a;
+    }
+  }
+
+  const resolved = path.resolve(targetPath);
+  if (format === "cyclonedx") {
+    const generator = new CycloneDxSbomGenerator(resolved);
+    let bom;
+    if (fs.existsSync(path.join(resolved, "package.json"))) {
+      bom = generator.generateFromPackageJson();
+    } else if (fs.existsSync(path.join(resolved, "requirements.txt"))) {
+      bom = generator.generateFromRequirementsTxt();
+    } else {
+      bom = generator.generateSbom({ name: path.basename(resolved), version: "1.0.0" }, []);
+    }
+    const jsonOut = JSON.stringify(bom, null, 2);
+    if (outputFile) {
+      fs.writeFileSync(outputFile, jsonOut, "utf8");
+      console.log(`\x1b[38;2;16;185;129m✔ CycloneDX SBOM written to:\x1b[0m ${outputFile}`);
+    } else {
+      console.log(jsonOut);
+    }
+    return;
+  }
+
   const result = scanProject(targetPath);
   const depFindings = result.findings.filter(f => f.ruleId === "CR-DEP-001");
 
