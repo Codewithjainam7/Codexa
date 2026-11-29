@@ -80,11 +80,16 @@ function generateSarif(scanResult) {
         tool: {
           driver: {
             name: "Codexa Static Analysis CLI",
-            version: "3.6.0",
+            version: "3.6.1",
             informationUri: "https://github.com/Codewithjainam7/Codexa",
             rules: Array.from(rulesMap.values())
           }
         },
+        invocations: [
+          {
+            executionSuccessful: true
+          }
+        ],
         results
       }
     ]
