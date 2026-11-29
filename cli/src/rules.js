@@ -1056,6 +1056,81 @@ const RULES = [
       }
       return null;
     }
+  },
+  {
+    id: "CR-IAM-002",
+    title: "Cloud IAM Administrator Policy Attachment",
+    category: "SECURITY",
+    severity: "CRITICAL",
+    cwe: "CWE-269",
+    fileExtensions: [".tf", ".json", ".yml", ".yaml"],
+    check: (line) => {
+      if (/(?:arn:aws:iam::aws:policy\/AdministratorAccess|"Resource"\s*:\s*"\*"|resources\s*=\s*\[\s*"\*"\s*\])/i.test(line)) {
+        return {
+          description: "IAM policy attaches AdministratorAccess or unrestricted wildcard resource scope ('*'), granting full account control.",
+          remediation: "Replace AdministratorAccess with scoped least-privilege IAM policies targeting explicit resource ARNs."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-ACTUATOR-001",
+    title: "Spring Boot Actuator Wildcard Exposure",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-215",
+    fileExtensions: [".properties", ".yml", ".yaml"],
+    check: (line, lineNum, ctx) => {
+      if (/management\.endpoints\.web\.exposure\.include\s*[:=]\s*['"]?\*['"]?/i.test(line)) {
+        return {
+          description: "All Spring Boot Actuator endpoints are exposed via wildcard ('*'), potentially leaking /env and /heapdump.",
+          remediation: "Restrict management.endpoints.web.exposure.include to 'health,info' behind authenticated network policies."
+        };
+      }
+      const isAppYaml = ctx?.fileName && /application[\w.-]*\.ya?ml$/i.test(ctx.fileName);
+      if (isAppYaml && /^\s*include\s*:\s*['"]?\*['"]?/i.test(line) && /exposure\s*:/i.test(ctx.codeContent || "")) {
+        return {
+          description: "Spring Boot Actuator YAML configuration exposes all management endpoints via wildcard ('*').",
+          remediation: "Restrict exposure.include to 'health,info' and protect management routes."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-K8S-003",
+    title: "Kubernetes Pod Host Namespace Escape Risk",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-250",
+    fileExtensions: [".yml", ".yaml"],
+    check: (line) => {
+      if (/^\s*(?:hostNetwork|hostPID|hostIPC)\s*:\s*true\b/i.test(line)) {
+        return {
+          description: "Kubernetes workload shares hostNetwork, hostPID, or hostIPC namespace, breaking pod isolation.",
+          remediation: "Remove host namespace sharing or set hostNetwork/hostPID/hostIPC to false."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-IAC-012",
+    title: "Unverified Remote Script Execution in Dockerfile",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-494",
+    fileExtensions: ["dockerfile", ".dockerfile"],
+    check: (line) => {
+      if (/\b(?:curl|wget)\b[^|\n]*\|\s*(?:sudo\s+)?(?:ba)?sh\b/i.test(line)) {
+        return {
+          description: "Dockerfile pipes a remote curl/wget payload directly into sh/bash without SHA-256 verification.",
+          remediation: "Download the script locally, validate sha256sum -c against a pinned digest, and execute explicitly."
+        };
+      }
+      return null;
+    }
   }
 ];
 
