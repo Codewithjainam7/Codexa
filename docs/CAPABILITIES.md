@@ -59,6 +59,11 @@ Codexa pioneers the **Dual-Spectrum Inspection** methodology, unifying internal 
 - **Perimeter Defense Posture**: Inspects CORS configurations, CSRF token protections, rate limiting filters, and input validation annotations (`@Valid`, `@Validated`, `@NotNull`).
 - **Attack Surface Risk Rating**: Profiles each endpoint as `HIGH`, `MEDIUM`, or `LOW` risk based on HTTP method (mutating state vs read-only), input complexity, and authorization boundaries.
 
+### C. Lexical Comment Stripping & Identifier-Aware Taint Analysis
+- **Comment & Docstring Masking**: Multi-language pre-processing blanks out single-line (`#`, `//`) and multi-line (`/* */`, `"""..."""`, `'''...'''`) comments while preserving original 1-based line numbers for accurate line reporting.
+- **SQL Variable-Flow & Parameterization Awareness**: Tracks unsafe SQL query construction across variable assignments into JDBC, Hibernate, JPA, and Python DB-API sinks while ignoring safe parameterized placeholders (`?`, `:param`, `%s`).
+- **Context-Aware Sanitizer Verification**: Suppresses false positives when verified encoders, regex allow-lists, or canonical path containment guards (`normalize().startsWith(...)`) execute before sink reachability.
+
 ---
 
 ## 3. Polyglot Multi-Language Analysis & Encoding Engine
