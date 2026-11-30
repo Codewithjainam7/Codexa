@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: restricted-runner
+spec:
+  containers:
+    - name: app
+      image: nginx:1.25.4
+      securityContext:
+        privileged: false
+        allowPrivilegeEscalation: false
