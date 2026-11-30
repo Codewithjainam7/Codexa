@@ -1,0 +1,63 @@
+import React from 'react';
+import { describe, it, expect } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import AttackSurfaceMap from '../AttackSurfaceMap';
+import SbomDependencyGraph from '../SbomDependencyGraph';
+import CognitiveComplexityHeatmap from '../CognitiveComplexityHeatmap';
+
+describe('Dashboard Visual Components', () => {
+  it('AttackSurfaceMap toggles Crit/High Only filter accurately', () => {
+    const findings = [
+      { id: '1', ruleId: 'CR-SQL-001', severity: 'CRITICAL', title: 'SQLi', filePath: 'src/Repo.java', startLine: 12 },
+      { id: '2', ruleId: 'CR-CORS-001', severity: 'LOW', title: 'TLS Check', filePath: 'src/Cors.java', startLine: 5 }
+    ];
+    render(<AttackSurfaceMap findings={findings} />);
+
+    const toggle = screen.getByRole('button', { name: /All Severities/i });
+    expect(toggle).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: /Crit\/High Only/i })).toBeInTheDocument();
+  });
+
+  it('SbomDependencyGraph maps live CR-DEP-001 findings and filters copyleft risks', () => {
+    const liveFindings = [
+      {
+        ruleId: 'CR-DEP-001',
+        severity: 'CRITICAL',
+        title: 'Vulnerable Dependency: log4j-core:2.14.1',
+        description: 'Remote code execution CVE-2021-44228',
+        filePath: 'pom.xml',
+        remediation: 'Upgrade to 2.22.1'
+      },
+      {
+        ruleId: 'CR-LIC-001',
+        severity: 'MEDIUM',
+        title: 'High-Risk Copyleft License Detected: gnu-lib (GPL-3.0)',
+        description: 'Viral copyleft risk',
+        filePath: 'package.json',
+        remediation: 'Use MIT alternative'
+      }
+    ];
+    render(<SbomDependencyGraph findings={liveFindings} />);
+
+    expect(screen.getByText(/1 Copyleft/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 CVE Alert/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/log4j-core/i).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /License Risks/i }));
+    expect(screen.getByText(/Showing 1 evaluated packages/i)).toBeInTheDocument();
+  });
+
+  it('CognitiveComplexityHeatmap displays hotspot badge for CogC >= 20', () => {
+    const files = [
+      { name: 'ComplexEngine.java', cognitive: 26, cyclomatic: 19, methods: 10, loc: 310 },
+      { name: 'Helper.java', cognitive: 5, cyclomatic: 4, methods: 3, loc: 50 }
+    ];
+    render(<CognitiveComplexityHeatmap files={files} />);
+
+    expect(screen.getByText(/1 Hotspot \(≥20\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/ComplexEngine\.java/i)).toBeInTheDocument();
+  });
+});

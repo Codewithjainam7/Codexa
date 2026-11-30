@@ -45,6 +45,10 @@ export default defineConfig({
       }
     },
     chunkSizeWarningLimit: 800
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true
   }
 });
 
