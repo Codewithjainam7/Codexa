@@ -173,12 +173,18 @@ const RULES = [
       const patterns = [
         /new\s+File\s*\([^)]*(?:req\.|request\.|params\.|query\.|userInput|\+)/i,
         /fs\.(?:readFile|readFileSync|createReadStream|writeFileSync)\s*\([^)]*(?:req\.|params\.|query\.|\+)/i,
-        /\bopen\s*\([^)]*(?:request\.|params\.|user_input|\+)/i
+        /\bopen\s*\([^)]*(?:request\.|params\.|user_input|\+)/i,
+        /(?:os\.Open|os\.ReadFile|ioutil\.ReadFile)\s*\(\s*filepath\.Join\s*\([^)]*(?:user|input|req|param|query|path)/i
       ];
       if (patterns.some(p => p.test(line))) {
         // Suppress if file performs canonical containment check near the sink
         const content = ctx?.codeContent || "";
-        if ((content.includes(".normalize(") || content.includes("path.resolve(")) && content.includes(".startsWith(")) {
+        if (
+          ((content.includes(".normalize(") || content.includes("path.resolve(")) && content.includes(".startsWith(")) ||
+          (content.includes("filepath.Clean(") && content.includes("strings.HasPrefix(")) ||
+          content.includes("os.OpenRoot(") ||
+          content.includes("os.Root")
+        ) {
           return null;
         }
         return {
@@ -275,7 +281,7 @@ const RULES = [
     severity: "LOW",
     cwe: "CWE-390",
     fileExtensions: [".java", ".js", ".ts", ".py"],
-    check: (line, lineNum) => {
+    check: (line, lineNum, ctx) => {
       if (/\b(?:ignored|expected)\b/i.test(line) || /catch\s*\(\s*_[a-zA-Z0-9_]*\s*\)/.test(line)) {
         return null;
       }
@@ -284,6 +290,23 @@ const RULES = [
           description: "Empty catch/except block silently swallows exceptions, masking runtime failures.",
           remediation: "Log the exception with context or propagate a structured domain exception."
         };
+      }
+      if (/catch\s*\([^)]*\)\s*\{\s*$/.test(line) && Array.isArray(ctx?.codeLines)) {
+        for (let k = ctx.index + 1; k < Math.min(ctx.codeLines.length, ctx.index + 8); k++) {
+          const next = ctx.codeLines[k].trim();
+          if (!next) continue;
+          if (next === "}" || next.startsWith("}")) {
+            const rawBlock = (ctx.lines || []).slice(ctx.index + 1, k).join("\n");
+            if (/\b(?:ignore|ignored|expected|fallback|no-?op|intentional|malformed|best-effort)\b/i.test(rawBlock)) {
+              return null;
+            }
+            return {
+              description: "Empty catch block silently swallows exceptions without logging or rethrowing.",
+              remediation: "Log the exception with context or propagate a structured domain exception."
+            };
+          }
+          break;
+        }
       }
       return null;
     }
@@ -294,12 +317,14 @@ const RULES = [
     category: "SECURITY",
     severity: "HIGH",
     cwe: "CWE-611",
-    fileExtensions: [".java", ".py", ".js", ".ts"],
+    fileExtensions: [".java", ".py", ".js", ".ts", ".cs"],
     check: (line, lineNum, ctx) => {
       const patterns = [
         /(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|TransformerFactory)\.newInstance\s*\(\)/,
         /(?:xml\.etree\.ElementTree|lxml\.etree)\.parse\s*\(/,
-        /xml2js\.parseString\s*\(/
+        /xml2js\.parseString\s*\(/,
+        /DtdProcessing\s*=\s*DtdProcessing\.Parse\b/,
+        /new\s+(?:XmlTextReader|XmlDocument)\s*\(/
       ];
       if (patterns.some(p => p.test(line))) {
         const content = ctx?.codeContent || "";
@@ -308,7 +333,9 @@ const RULES = [
           content.includes("FEATURE_SECURE_PROCESSING") ||
           content.includes("external-general-entities") ||
           content.includes("ACCESS_EXTERNAL_DTD") ||
-          content.includes("defusedxml")
+          content.includes("defusedxml") ||
+          (content.includes("DtdProcessing.Prohibit") && !line.includes("DtdProcessing.Parse")) ||
+          (content.includes("XmlResolver = null") && !line.includes("DtdProcessing.Parse"))
         ) {
           return null;
         }
@@ -1127,6 +1154,100 @@ const RULES = [
         return {
           description: "Dockerfile pipes a remote curl/wget payload directly into sh/bash without SHA-256 verification.",
           remediation: "Download the script locally, validate sha256sum -c against a pinned digest, and execute explicitly."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-AUTH-001",
+    title: "Missing Access Control on Sensitive Endpoint",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-862",
+    fileExtensions: [".java"],
+    check: (line, lineNum, ctx) => {
+      const m = line.match(/@(?:PostMapping|PutMapping|DeleteMapping|PatchMapping|GetMapping)\s*(?:\(([^)]*)\))?/);
+      if (!m) return null;
+      const content = ctx?.codeContent || "";
+      if (!/@(?:RestController|Controller)\b/.test(content)) return null;
+      if (/@(?:PreAuthorize|Secured|RolesAllowed|PermitAll)\b/.test(content) || content.includes("SecurityContextHolder")) {
+        return null;
+      }
+      const routePath = (m[1] || "").toLowerCase();
+      const windowCode = (ctx?.codeLines || []).slice(Math.max(0, ctx.index - 2), Math.min((ctx?.codeLines || []).length, ctx.index + 6)).join("\n");
+      if (/getHeader\s*\(/i.test(windowCode)) return null;
+      const isSensitivePath = /(?:\/admin|\/manage|\/billing|\/payment|\/roles|\/permissions|\/delete)/i.test(routePath) ||
+        /@RequestMapping\s*\([^)]*(?:\/admin|\/manage|\/billing|\/payment)/i.test(content);
+      const isSensitiveMethod = /public\s+\S+\s+(?:delete|remove|destroy|purge|grant|revoke|setAdmin|updateRole)[A-Za-z0-9_]*\s*\(/i.test(windowCode);
+      if (isSensitivePath || isSensitiveMethod) {
+        return {
+          description: "Sensitive Spring controller endpoint lacks explicit authorization enforcement (@PreAuthorize, @Secured, or @RolesAllowed).",
+          remediation: "Add @PreAuthorize(\"hasRole('ADMIN')\") or enforce role-based access control on the endpoint or controller class."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-RUST-001",
+    title: "Undocumented Rust Unsafe Block",
+    category: "QUALITY",
+    severity: "MEDIUM",
+    cwe: "CWE-242",
+    fileExtensions: [".rs"],
+    check: (line, lineNum, ctx) => {
+      if (/\bunsafe\s*\{/.test(line)) {
+        const rawWindow = (ctx?.lines || []).slice(Math.max(0, ctx.index - 3), ctx.index + 1).join("\n");
+        if (/\/\/\s*SAFETY\s*:/i.test(rawWindow)) {
+          return null;
+        }
+        return {
+          description: "Rust 'unsafe' block lacks a preceding '// SAFETY:' comment documenting upheld memory invariants.",
+          remediation: "Eliminate the unsafe block or document pointer/aliasing preconditions with a '// SAFETY:' comment immediately above."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-IAC-001",
+    title: "Dockerfile Root User Execution",
+    category: "SECURITY",
+    severity: "MEDIUM",
+    cwe: "CWE-250",
+    fileExtensions: ["dockerfile", ".dockerfile"],
+    check: (line, lineNum, ctx) => {
+      if (/^\s*USER\s+(?:root|0)\b/i.test(line)) {
+        return {
+          description: "Container explicitly runs as root (UID 0), increasing container breakout blast radius.",
+          remediation: "Create and switch to a non-root user (e.g., USER nonroot:nonroot) prior to ENTRYPOINT/CMD."
+        };
+      }
+      if (/^\s*(?:ENTRYPOINT|CMD)\b/i.test(line)) {
+        const content = ctx?.codeContent || "";
+        if (!/^\s*USER\s+(?!root\b|0\b)\S+/im.test(content)) {
+          return {
+            description: "Dockerfile defines ENTRYPOINT/CMD without switching to a non-root USER.",
+            remediation: "Add a non-root USER directive before ENTRYPOINT or CMD."
+          };
+        }
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-IAC-003",
+    title: "Kubernetes Privileged Container Escalation",
+    category: "SECURITY",
+    severity: "CRITICAL",
+    cwe: "CWE-250",
+    fileExtensions: [".yml", ".yaml"],
+    check: (line) => {
+      if (/^\s*(?:privileged|allowPrivilegeEscalation)\s*:\s*true\b/i.test(line)) {
+        return {
+          description: "Kubernetes container grants privileged mode or privilege escalation, risking node compromise.",
+          remediation: "Set privileged: false and allowPrivilegeEscalation: false in securityContext."
         };
       }
       return null;
