@@ -91,10 +91,38 @@ export default function SbomDependencyGraph({ job, findings = [] }) {
   const [filterRisk, setFilterRisk] = useState('ALL'); // 'ALL' | 'VULNERABLE' | 'COPYLEFT' | 'CLEAN'
   const [selectedPackageId, setSelectedPackageId] = useState('pkg-2'); // Default to critical log4j
 
-  // In a real run, augment with findings mentioning dependencies
+  // Augment with live CR-DEP-001 / CR-LIC-001 findings when present, else show reference sample topology
   const dependencies = useMemo(() => {
-    return DEFAULT_DEPENDENCY_DATA;
-  }, []);
+    const supplyFindings = (findings || []).filter(
+      f => f.ruleId === 'CR-DEP-001' || f.ruleId === 'CR-LIC-001'
+    );
+    if (supplyFindings.length === 0) {
+      return DEFAULT_DEPENDENCY_DATA;
+    }
+    return supplyFindings.map((f, idx) => {
+      const isLic = f.ruleId === 'CR-LIC-001';
+      const titleName = (f.title || '').replace(/^Vulnerable Dependency:\s*|^High-Risk Copyleft License Detected:\s*/i, '');
+      const [pkgName, pkgVer] = titleName.includes(':') ? titleName.split(':') : [titleName || f.filePath || `pkg-${idx + 1}`, 'detected'];
+      return {
+        id: `live-pkg-${idx}`,
+        name: pkgName.trim(),
+        version: (pkgVer || 'detected').replace(/[()]/g, '').trim(),
+        type: 'direct',
+        license: isLic ? 'COPYLEFT' : 'See Manifest',
+        risk: isLic ? 'LEGAL_COPYLEFT' : (f.severity === 'CRITICAL' ? 'CRITICAL' : 'HIGH'),
+        blastRadiusScore: f.severity === 'CRITICAL' ? 92 : 74,
+        impactedModules: [f.filePath || 'manifest'],
+        cves: [
+          {
+            id: f.ruleId,
+            score: f.severity === 'CRITICAL' ? 9.5 : 7.5,
+            summary: f.description || f.title
+          }
+        ],
+        recommendedVersion: f.remediation || 'Upgrade to patched version'
+      };
+    });
+  }, [findings]);
 
   const filteredDependencies = useMemo(() => {
     return dependencies.filter(pkg => {
