@@ -32,6 +32,6 @@
     "node": ">=18.0.0"
   },
   "scripts": {
-    "test": "node --test test/cli.test.js"
+    "test": "node --test test/cli.test.js test/benchmark.test.js"
   }
 }
