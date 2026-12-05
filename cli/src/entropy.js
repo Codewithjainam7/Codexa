@@ -20,6 +20,10 @@ function calculateShannonEntropy(str) {
 
 function isHighEntropyToken(token) {
   if (!token || token.length < 16) return false;
+  // Exempt standard UUIDv4 / RFC 4122 identifiers from secret entropy alerts
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) {
+    return false;
+  }
   const entropy = calculateShannonEntropy(token);
   if (/^[0-9a-fA-F]+$/.test(token)) {
     return entropy >= 3.2 && token.length >= 24;
