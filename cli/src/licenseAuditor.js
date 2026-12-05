@@ -20,8 +20,9 @@ class LicenseAuditor {
     }
 
     const clean = licenseStr.trim().toUpperCase();
+    const baseSpdx = clean.split(/\s+WITH\s+/)[0].trim();
 
-    if (/^(MIT|APACHE-2\.0|BSD-2-CLAUSE|BSD-3-CLAUSE|ISC|UNLICENSE|0BSD)$/i.test(clean)) {
+    if (/^(MIT|APACHE-2\.0|BSD-2-CLAUSE|BSD-3-CLAUSE|ISC|UNLICENSE|0BSD)$/i.test(baseSpdx)) {
       return { type: "PERMISSIVE", risk: "LOW", copyleft: false };
     }
 
@@ -29,11 +30,11 @@ class LicenseAuditor {
       return { type: "PERMISSIVE_DUAL", risk: "LOW", copyleft: false };
     }
 
-    if (/^(LGPL-2\.1|LGPL-3\.0|MPL-2\.0|EPL-2\.0)$/i.test(clean)) {
+    if (/^(LGPL-2\.1|LGPL-3\.0|MPL-2\.0|EPL-2\.0)(?:-ONLY|-OR-LATER)?$/i.test(baseSpdx)) {
       return { type: "WEAK_COPYLEFT", risk: "MEDIUM", copyleft: true };
     }
 
-    if (/^(GPL-2\.0|GPL-3\.0|AGPL-3\.0|SSPL|EUPL)$/i.test(clean)) {
+    if (/^(GPL-2\.0|GPL-3\.0|AGPL-3\.0|SSPL|EUPL)(?:-\d\.\d)?(?:-ONLY|-OR-LATER)?$/i.test(baseSpdx)) {
       return { type: "STRONG_COPYLEFT", risk: "CRITICAL", copyleft: true };
     }
 
