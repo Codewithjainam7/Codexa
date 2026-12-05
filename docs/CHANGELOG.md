@@ -4,6 +4,13 @@ All notable changes to the Codexa Code Security & Production Readiness Platform 
 
 ---
 
+## [3.6.2] - 2026-12-06
+### Structural JS/TS Analyzer, Polyglot Rules & Full-Stack CI Hardening
+- **Multi-Line JS/TS Structural Analyzer**: Added `cli/src/jsAstAnalyzer.js` for comment-preserving multi-line template SQL interpolation and dynamic `eval`/`Function` inspection, wired into `scanFile`.
+- **Expanded Cloud & Runtime Security Rules**: Added `CR-K8S-004`, `CR-TF-001`, `CR-SPRING-001`, `CR-PY-001`, `CR-IAC-013`, `CR-RUST-001`, `CR-AUTH-001` CLI parity, and multi-line `CR-QUAL-006` catch detection.
+- **CLI Flag & Engine Improvements**: Added `--rule` and `--exclude-rule` scan filtering, `isCacheHit`/`pruneStaleEntries`, UUID entropy exemptions, `maxMedium` policy gating, SPDX `WITH` license classification, and prefix wildcard inline suppressions.
+- **Full-Stack Verification**: Added `DashboardWidgets.test.jsx` Vitest suite in Frontend CI, executable benchmark fixtures across all 9 `fixtures/scenarios/*`, and backend `ExtendedRulesTest` / `CloudAndRuntimeRulesTest`.
+
 ## [3.6.1] - 2026-11-29
 ### Engine Precision & Signal Hardening
 - **Lexical Comment & Docstring Stripping**: CLI `scanFile` pre-processes Python `#` / `"""`, JS/Java/Go/TS `//` & `/* */`, and YAML `#` comments prior to line matching, eliminating false positives on documentation or commented examples.
