@@ -99,7 +99,17 @@ public class CommandInjectionRule implements AnalysisRule {
     }
 
     private boolean containsDynamicExpression(Expression expr) {
-        return !(expr instanceof StringLiteralExpr);
+        if (expr instanceof StringLiteralExpr) {
+            return false;
+        }
+        if (expr.isMethodCallExpr()) {
+            MethodCallExpr mc = expr.asMethodCallExpr();
+            String name = mc.getNameAsString();
+            if ("of".equals(name) || "asList".equals(name)) {
+                return mc.getArguments().stream().anyMatch(this::containsDynamicExpression);
+            }
+        }
+        return true;
     }
 
     private RuleFinding createFinding(String filePath, int startLine, int endLine, String evidence, String mechanism) {
