@@ -45,6 +45,22 @@ function applyAutofix(filePath, finding) {
     modified = true;
   }
 
+  // 6. Kubernetes privileged/hostNetwork flags
+  if (finding.ruleId === "CR-K8S-003" && /\b(hostNetwork|hostPID|hostIPC)\s*:\s*true\b/i.test(line)) {
+    line = line.replace(/:\s*true\b/i, ": false");
+    modified = true;
+  }
+  if (finding.ruleId === "CR-IAC-003" && /\b(privileged|allowPrivilegeEscalation)\s*:\s*true\b/i.test(line)) {
+    line = line.replace(/:\s*true\b/i, ": false");
+    modified = true;
+  }
+
+  // 7. Spring Boot Actuator wildcard exposure
+  if (finding.ruleId === "CR-ACTUATOR-001" && /exposure\.include\s*=\s*\*/i.test(line)) {
+    line = line.replace(/=\s*\*.*$/, "=health,info");
+    modified = true;
+  }
+
   if (modified) {
     lines[targetIndex] = line;
     fs.writeFileSync(filePath, lines.join("\n"), "utf8");
