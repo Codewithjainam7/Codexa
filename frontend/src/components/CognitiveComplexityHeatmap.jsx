@@ -3,14 +3,17 @@ import { Brain, Layers, AlertCircle, ArrowUpRight, Flame } from 'lucide-react';
 
 export default function CognitiveComplexityHeatmap({ files = [] }) {
   const [selectedFile, setSelectedFile] = useState(files[0] || null);
+  const [sortBy, setSortBy] = useState('cognitive');
 
-  const sampleData = files.length > 0 ? files : [
+  const rawData = files.length > 0 ? files : [
     { name: 'OrderProcessingService.java', cognitive: 28, cyclomatic: 18, methods: 12, loc: 340 },
     { name: 'AuthenticationFilter.java', cognitive: 19, cyclomatic: 14, methods: 8, loc: 210 },
     { name: 'StripePaymentGateway.java', cognitive: 14, cyclomatic: 11, methods: 6, loc: 180 },
     { name: 'UserProfileController.java', cognitive: 7, cyclomatic: 8, methods: 14, loc: 160 },
     { name: 'DatabaseConnectionPool.java', cognitive: 4, cyclomatic: 5, methods: 5, loc: 95 }
   ];
+
+  const sampleData = [...rawData].sort((a, b) => (b[sortBy] ?? 0) - (a[sortBy] ?? 0));
 
   const highComplexityCount = sampleData.filter(f => f.cognitive >= 20).length;
 
@@ -33,6 +36,13 @@ export default function CognitiveComplexityHeatmap({ files = [] }) {
           </div>
         </div>
         <div className="flex items-center gap-3 text-xs">
+          <button
+            type="button"
+            onClick={() => setSortBy(prev => (prev === 'cognitive' ? 'loc' : 'cognitive'))}
+            className="px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800/60 text-slate-300 hover:border-slate-500 cursor-pointer"
+          >
+            Sort: {sortBy === 'cognitive' ? 'CogC' : 'LOC'}
+          </button>
           {highComplexityCount > 0 && (
             <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 font-semibold">
               {highComplexityCount} Hotspot{highComplexityCount > 1 ? 's' : ''} (&ge;20)
