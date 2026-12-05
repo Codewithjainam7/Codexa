@@ -10,16 +10,19 @@ function generateHtmlReport(scanResult) {
   const medium = findings.filter(f => f.severity === "MEDIUM").length;
   const low = findings.filter(f => f.severity === "LOW").length;
 
-  const findingRows = findings.map(f => `
-    <tr class="severity-${f.severity.toLowerCase()}">
-      <td><span class="badge ${f.severity.toLowerCase()}">${f.severity}</span></td>
+  const findingRows = findings.map(f => {
+    const sevClass = escapeHtml((f.severity || "INFO").toLowerCase());
+    return `
+    <tr class="severity-${sevClass}">
+      <td><span class="badge ${sevClass}">${escapeHtml(f.severity || "INFO")}</span></td>
       <td><strong>${escapeHtml(f.ruleId)}</strong><br><small>${escapeHtml(f.title)}</small></td>
       <td><code>${escapeHtml(f.cwe || "N/A")}</code></td>
-      <td><code>${escapeHtml(f.file)}:${f.line}</code></td>
+      <td><code>${escapeHtml(f.file)}:${Number(f.line) || 1}</code></td>
       <td><pre>${escapeHtml(f.snippet || "")}</pre></td>
       <td>${escapeHtml(f.remediation || "")}</td>
     </tr>
-  `).join("\n");
+  `;
+  }).join("\n");
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -40,6 +43,7 @@ function generateHtmlReport(scanResult) {
     .badge.critical { background: #ef4444; color: #fff; }
     .badge.high { background: #f97316; color: #fff; }
     .badge.medium { background: #eab308; color: #000; }
+    .badge.low, .badge.info { background: #38bdf8; color: #0f172a; }
   </style>
 </head>
 <body>
