@@ -5,6 +5,7 @@ import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.Parameter;
 import com.github.javaparser.ast.body.VariableDeclarator;
+import com.github.javaparser.ast.expr.AssignExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -94,6 +95,21 @@ public class TaintAnalysisEngine {
                         traceLog.add(String.format("Taint Propagate [L%d]: Variable '%s' derived from tainted expression '%s'", line, assignedVar, initCode));
                     }
                 });
+            });
+
+            // 2b. Track subsequent reassignments and sanitizer clearing
+            method.findAll(AssignExpr.class).forEach(assign -> {
+                String targetVar = assign.getTarget().toString();
+                String valueCode = assign.getValue().toString();
+                if (sanitizerRecognizer.isExpressionSanitized(valueCode)) {
+                    taintedVariables.remove(targetVar);
+                    return;
+                }
+                if (containsIdentifier(valueCode, taintedVariables)) {
+                    taintedVariables.add(targetVar);
+                    int line = assign.getRange().map(r -> r.begin.line).orElse(1);
+                    traceLog.add(String.format("Taint Reassign [L%d]: Variable '%s' updated from tainted expression", line, targetVar));
+                }
             });
 
             // 3. Trace into Critical Execution Sinks
