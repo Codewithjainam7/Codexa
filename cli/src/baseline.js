@@ -28,12 +28,14 @@ function computeDelta(currentFindings, baselineSarifPath) {
     return { newFindings: currentFindings, fixedFindings: [], existingFindings: [] };
   }
 
-  const baselineFingerprints = new Set(baselineFindings.map(b => `${b.ruleId}::${b.file}`));
-  const currentFingerprints = new Set(currentFindings.map(c => `${c.ruleId}::${c.file}`));
+  const normalizePath = (p) => String(p || "").replace(/\\/g, "/");
+  const baselineFingerprints = new Set(baselineFindings.map(b => `${b.ruleId}::${normalizePath(b.file)}`));
+  const currentFingerprints = new Set(currentFindings.map(c => `${c.ruleId}::${normalizePath(c.file)}`));
 
-  const newFindings = currentFindings.filter(c => !baselineFingerprints.has(`${c.ruleId}::${c.file}`));
-  const existingFindings = currentFindings.filter(c => baselineFingerprints.has(`${c.ruleId}::${c.file}`));
-  const fixedFindings = baselineFindings.filter(b => !currentFingerprints.has(`${b.ruleId}::${b.file}`));
+  const newFindings = currentFindings.filter(c => !baselineFingerprints.has(`${c.ruleId}::${normalizePath(c.file)}`));
+  const existingFindings = currentFindings.filter(c => baselineFingerprints.has(`${c.ruleId}::${normalizePath(c.file)}`));
+  const fixedFindings = baselineFindings.filter(b => !currentFingerprints.has(`${b.ruleId}::${normalizePath(b.file)}`));
+  const filesImpacted = new Set(newFindings.map(f => normalizePath(f.file))).size;
 
   return {
     newFindings,
@@ -42,7 +44,8 @@ function computeDelta(currentFindings, baselineSarifPath) {
     summary: {
       added: newFindings.length,
       fixed: fixedFindings.length,
-      unchanged: existingFindings.length
+      unchanged: existingFindings.length,
+      filesImpacted
     }
   };
 }
