@@ -48,10 +48,41 @@ function saveCache(projectDir, cacheData) {
   }
 }
 
+/**
+ * Checks if a cached entry matches the current file size/mtime or hash.
+ */
+function isCacheHit(entry, filePath) {
+  if (!entry || !entry.hash) return false;
+  try {
+    const stat = fs.statSync(filePath);
+    if (entry.size === stat.size && entry.mtimeMs === stat.mtimeMs) return true;
+    const content = fs.readFileSync(filePath, "utf8");
+    return computeHash(content) === entry.hash;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Removes stale cache keys for files that no longer exist on disk.
+ */
+function pruneStaleEntries(cacheData, rootDir) {
+  const cleaned = {};
+  for (const [relPath, entry] of Object.entries(cacheData || {})) {
+    const full = path.isAbsolute(relPath) ? relPath : path.join(rootDir, relPath);
+    if (fs.existsSync(full)) {
+      cleaned[relPath] = entry;
+    }
+  }
+  return cleaned;
+}
+
 module.exports = {
   CACHE_FILE,
   computeHash,
   computeFileHashFast,
   loadCache,
-  saveCache
+  saveCache,
+  isCacheHit,
+  pruneStaleEntries
 };
