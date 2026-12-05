@@ -1,7 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert");
+const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
+const { execFileSync } = require("node:child_process");
 const { scanProject, scanFile } = require("../src/scanner");
+const { analyzeJsTsStructure } = require("../src/jsAstAnalyzer");
 
 const FIXTURES_DIR = path.resolve(__dirname, "../../fixtures");
 
@@ -48,4 +52,47 @@ test("Benchmark: All 9 scenario fixtures achieve 100% precision (0 FPs on safe) 
       `Scenario ${s.dir}: expected 0 FPs on ${s.safe}, got: ${JSON.stringify(safeRes.findings)}`
     );
   }
+});
+
+test("Structural JS/TS Analyzer & Extended Cloud/Runtime Rules + CLI --rule Filter", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-bench2-"));
+
+  // Multi-line SQL template interpolation + dynamic eval
+  const multiLineJs = [
+    "async function fetchUser(db, id) {",
+    "  return db.query(`",
+    "    SELECT * FROM users",
+    "    WHERE id = '${id}'",
+    "  `);",
+    "}",
+    "function runExpr(expr) {",
+    "  return eval(expr);",
+    "}"
+  ].join("\n");
+  const astHits = analyzeJsTsStructure(multiLineJs, "userRepo.js");
+  assert(astHits.some(h => h.ruleId === "CR-SQL-001"), "Expected multi-line template SQLi");
+  assert(astHits.some(h => h.ruleId === "CR-CMD-001"), "Expected dynamic eval() detection");
+
+  fs.writeFileSync(path.join(tmpDir, "pod.yaml"), "seccompProfile:\n  type: Unconfined\n");
+  fs.writeFileSync(path.join(tmpDir, "rds.tf"), "publicly_accessible = true\n");
+  fs.writeFileSync(path.join(tmpDir, "SecurityConfig.java"), "http.csrf(c -> c.disable());\n");
+  fs.writeFileSync(path.join(tmpDir, "calc.py"), "def run(x):\n    return eval(x)\n");
+  fs.writeFileSync(path.join(tmpDir, "Dockerfile"), "FROM alpine:3.19\nENV DB_PASSWORD=demoDbPass991\n");
+
+  const scanRes = scanProject(tmpDir);
+  const rules = new Set(scanRes.findings.map(f => f.ruleId));
+  for (const r of ["CR-K8S-004", "CR-TF-001", "CR-SPRING-001", "CR-PY-001", "CR-IAC-013"]) {
+    assert(rules.has(r), `Expected ${r}, got: ${[...rules].join(", ")}`);
+  }
+
+  // CLI --rule filter test
+  const cliOut = execFileSync(process.execPath, [
+    path.resolve(__dirname, "../bin/codexa.js"),
+    "scan", tmpDir, "--rule", "CR-TF-001", "--format", "json"
+  ], { encoding: "utf8" });
+  const parsed = JSON.parse(cliOut);
+  assert.strictEqual(parsed.findings.length, 1);
+  assert.strictEqual(parsed.findings[0].ruleId, "CR-TF-001");
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
 });
