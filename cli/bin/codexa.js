@@ -41,6 +41,8 @@ function printHelp() {
 \x1b[1mOPTIONS for 'scan':\x1b[0m
   --format <fmt>        Output format: 'tui' (default), 'table', 'json', 'sarif', 'csv', 'markdown', 'html', 'junit'
   --workers <n>         Parallel worker pool concurrency for large repositories
+  --rule <ids>          Filter findings to comma-separated rule IDs
+  --exclude-rule <ids>  Exclude comma-separated rule IDs from output
   --fail-on <severity>  Exit with code 1 if findings meet or exceed severity:
                         'critical', 'high', 'medium', 'low'
   --output <file>       Write raw output to specified file path
@@ -62,6 +64,8 @@ async function handleScan(scanArgs) {
   let outputFile = null;
   let quiet = false;
   let workers = 1;
+  let includeRules = [];
+  let excludeRules = [];
 
   for (let i = 0; i < scanArgs.length; i++) {
     const arg = scanArgs[i];
@@ -73,6 +77,10 @@ async function handleScan(scanArgs) {
       outputFile = scanArgs[++i];
     } else if (arg === "--workers" && scanArgs[i + 1]) {
       workers = Math.max(1, parseInt(scanArgs[++i], 10) || 1);
+    } else if (arg === "--rule" && scanArgs[i + 1]) {
+      includeRules.push(...scanArgs[++i].split(",").map(s => s.trim().toUpperCase()).filter(Boolean));
+    } else if (arg === "--exclude-rule" && scanArgs[i + 1]) {
+      excludeRules.push(...scanArgs[++i].split(",").map(s => s.trim().toUpperCase()).filter(Boolean));
     } else if (arg === "--quiet" || arg === "-q") {
       quiet = true;
     } else if (!arg.startsWith("-")) {
@@ -101,6 +109,18 @@ async function handleScan(scanArgs) {
     };
   } else {
     result = scanProject(targetPath);
+  }
+
+  if (includeRules.length > 0 || excludeRules.length > 0) {
+    const inc = new Set(includeRules);
+    const exc = new Set(excludeRules);
+    result.findings = result.findings.filter(f => {
+      const id = String(f.ruleId || "").toUpperCase();
+      if (inc.size > 0 && !inc.has(id)) return false;
+      if (exc.has(id)) return false;
+      return true;
+    });
+    result.metrics = calculateReadinessScore(result.findings);
   }
 
   // Format outputs
