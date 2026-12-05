@@ -1252,6 +1252,97 @@ const RULES = [
       }
       return null;
     }
+  },
+  {
+    id: "CR-K8S-004",
+    title: "Kubernetes Unconfined Seccomp or AppArmor Profile",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-250",
+    fileExtensions: [".yml", ".yaml"],
+    check: (line) => {
+      if (/(?:type\s*:\s*Unconfined|apparmor\.security\.beta\.kubernetes\.io\/[^:]+:\s*unconfined)/i.test(line)) {
+        return {
+          description: "Kubernetes workload sets seccompProfile or AppArmor profile to Unconfined.",
+          remediation: "Configure securityContext.seccompProfile.type to RuntimeDefault or Localhost."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-TF-001",
+    title: "Terraform Database Public Accessibility Enabled",
+    category: "SECURITY",
+    severity: "CRITICAL",
+    cwe: "CWE-284",
+    fileExtensions: [".tf", ".tf.json"],
+    check: (line) => {
+      if (/^\s*(?:publicly_accessible\s*=\s*true|ipv4_enabled\s*=\s*true)\b/i.test(line)) {
+        return {
+          description: "Cloud database instance exposes a public internet endpoint.",
+          remediation: "Set publicly_accessible = false and isolate DB endpoints inside private VPC subnets."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-SPRING-001",
+    title: "Spring Security CSRF Protection Disabled in Stateful Context",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-352",
+    fileExtensions: [".java"],
+    check: (line, lineNum, ctx) => {
+      if (/(?:\.csrf\s*\([^)]*AbstractHttpConfigurer::disable[^)]*\)|\.csrf\s*\([^)]*->[^)]*\.disable\s*\(\)|\.csrf\s*\(\)\s*\.disable\s*\(\))/.test(line)) {
+        const content = ctx?.codeContent || "";
+        if (content.includes("SessionCreationPolicy.STATELESS")) {
+          return null;
+        }
+        return {
+          description: "Spring Security disables CSRF protection without configuring SessionCreationPolicy.STATELESS.",
+          remediation: "Enable CookieCsrfTokenRepository or enforce SessionCreationPolicy.STATELESS."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-PY-001",
+    title: "Python Dynamic Code Execution via eval() or exec()",
+    category: "SECURITY",
+    severity: "CRITICAL",
+    cwe: "CWE-95",
+    fileExtensions: [".py"],
+    check: (line) => {
+      if (line.includes("literal_eval") || /^\s*def\s+/.test(line)) return null;
+      if (/(?<![.\w])(?:eval|exec)\s*\(\s*(?!['"][^'"]*['"]\s*\))[^)]+\)/.test(line)) {
+        return {
+          description: "Python eval() or exec() invoked on dynamic non-literal input risks arbitrary code execution.",
+          remediation: "Replace eval() with ast.literal_eval() or json.loads()."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-IAC-013",
+    title: "Hardcoded Secret Baked Into Dockerfile ENV or ARG",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-798",
+    fileExtensions: ["dockerfile", ".dockerfile"],
+    check: (line) => {
+      const m = line.match(/^\s*(?:ENV|ARG)\s+[A-Z0-9_]*(?:PASSWORD|SECRET|API_KEY|TOKEN|PRIVATE_KEY)[A-Z0-9_]*\s*=\s*["']?([^\s"'$]{6,})["']?/i);
+      if (m && !isPlaceholderValue(m[1])) {
+        return {
+          description: "Dockerfile embeds a credential default inside ENV or ARG, exposing it in image layers.",
+          remediation: "Supply secrets at runtime or via BuildKit --mount=type=secret."
+        };
+      }
+      return null;
+    }
   }
 ];
 
