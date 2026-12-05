@@ -3,8 +3,13 @@
  * Formats static analysis and security findings for automated CI pull request comments.
  */
 
-function generateMarkdownReport(result) {
+function escapeMdCell(value) {
+  return String(value ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+}
+
+function generateMarkdownReport(result, options = {}) {
   const { target = "Repository", metrics = {}, findings = [] } = result;
+  const maxRows = Math.max(1, options.maxRows || 10);
   const score = metrics.score ?? 100;
   const grade = metrics.grade ?? "A+";
   const status = metrics.status ?? "PRODUCTION_READY";
@@ -39,15 +44,15 @@ function generateMarkdownReport(result) {
     return lines.join("\n");
   }
 
-  lines.push(`### ⚠️ Detected Findings (${Math.min(10, findings.length)} of ${findings.length} shown)`);
+  lines.push(`### ⚠️ Detected Findings (${Math.min(maxRows, findings.length)} of ${findings.length} shown)`);
   lines.push(``);
   lines.push(`| Severity | Rule ID | Location | Summary |`);
   lines.push(`|:---:|:---|:---|:---|`);
 
-  const topFindings = findings.slice(0, 10);
+  const topFindings = findings.slice(0, maxRows);
   for (const f of topFindings) {
     const sevIcon = f.severity === "CRITICAL" ? "🔴" : f.severity === "HIGH" ? "🟠" : f.severity === "MEDIUM" ? "🟡" : "🔵";
-    lines.push(`| ${sevIcon} \`${f.severity}\` | **${f.ruleId}** | \`${f.file}:${f.line}\` | ${f.title} |`);
+    lines.push(`| ${sevIcon} \`${escapeMdCell(f.severity)}\` | **${escapeMdCell(f.ruleId)}** | \`${escapeMdCell(f.file)}:${f.line}\` | ${escapeMdCell(f.title)} |`);
   }
 
   lines.push(``);
