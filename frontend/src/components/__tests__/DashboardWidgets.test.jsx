@@ -5,6 +5,9 @@ import '@testing-library/jest-dom';
 import AttackSurfaceMap from '../AttackSurfaceMap';
 import SbomDependencyGraph from '../SbomDependencyGraph';
 import CognitiveComplexityHeatmap from '../CognitiveComplexityHeatmap';
+import { calculateSeverityBreakdown } from '../../lib/riskCalculator';
+import { detectLanguageFromPath } from '../../lib/langDetector';
+import { getSeverityPriority } from '../../lib/severityBadges';
 
 describe('Dashboard Visual Components', () => {
   it('AttackSurfaceMap toggles Crit/High Only filter accurately', () => {
@@ -59,5 +62,21 @@ describe('Dashboard Visual Components', () => {
 
     expect(screen.getByText(/1 Hotspot \(≥20\)/i)).toBeInTheDocument();
     expect(screen.getByText(/ComplexEngine\.java/i)).toBeInTheDocument();
+
+    const sortBtn = screen.getByRole('button', { name: /Sort: CogC/i });
+    fireEvent.click(sortBtn);
+    expect(screen.getByRole('button', { name: /Sort: LOC/i })).toBeInTheDocument();
+  });
+
+  it('frontend lib helpers classify severities and extensionless Dockerfiles accurately', () => {
+    const breakdown = calculateSeverityBreakdown([
+      { severity: 'CRITICAL' },
+      { severity: 'HIGH' },
+      { severity: 'LOW' }
+    ]);
+    expect(breakdown).toEqual({ critical: 1, high: 1, medium: 0, low: 1, info: 0, total: 3 });
+    expect(detectLanguageFromPath('infra/Dockerfile.prod')).toBe('dockerfile');
+    expect(detectLanguageFromPath('main.tf')).toBe('hcl');
+    expect(getSeverityPriority('CRITICAL')).toBeGreaterThan(getSeverityPriority('LOW'));
   });
 });
