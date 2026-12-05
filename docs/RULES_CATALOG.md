@@ -173,4 +173,17 @@
 | [`CR-K8S-003`](rules/CR-K8S-003.md) | Kubernetes Pod Host Namespace Escape Risk | HIGH | SECURITY | CWE-250 | Detects `hostNetwork: true`, `hostPID: true`, or `hostIPC: true` breaking container namespace isolation. |
 | [`CR-IAC-012`](rules/CR-IAC-012.md) | Unverified Remote Script Execution in Dockerfile | HIGH | SECURITY | CWE-494 | Flags Dockerfiles piping `curl` or `wget` directly into `sh`/`bash` without SHA-256 checksum validation. |
 
+---
+
+## 13. Container Isolation, Terraform DBs, Python & Framework Hardening (v3.6.2)
+
+| Rule ID | Title | Severity | Category | CWE ID | Detection Target & Logic |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [`CR-K8S-004`](rules/CR-K8S-004.md) | Kubernetes Unconfined Seccomp or AppArmor Profile | HIGH | SECURITY | CWE-250 | Flags `seccompProfile.type: Unconfined` or `unconfined` AppArmor annotations disabling syscall confinement. |
+| [`CR-TF-001`](rules/CR-TF-001.md) | Terraform Database Public Accessibility Enabled | CRITICAL | SECURITY | CWE-284 | Detects `publicly_accessible = true` or `ipv4_enabled = true` on Terraform RDS / Cloud SQL databases. |
+| [`CR-SPRING-001`](rules/CR-SPRING-001.md) | Spring Security CSRF Protection Disabled in Stateful Context | HIGH | SECURITY | CWE-352 | Detects Spring Security `.csrf().disable()` configurations lacking `SessionCreationPolicy.STATELESS`. |
+| [`CR-PY-001`](rules/CR-PY-001.md) | Python Dynamic Code Execution via eval() or exec() | CRITICAL | SECURITY | CWE-95 | Flags Python `eval()` / `exec()` on dynamic expressions outside `ast.literal_eval()`. |
+| [`CR-IAC-013`](rules/CR-IAC-013.md) | Hardcoded Secret Baked Into Dockerfile ENV or ARG | HIGH | SECURITY | CWE-798 | Detects plaintext credential defaults inside `Dockerfile` `ENV` or `ARG` instructions. |
+| `CR-RUST-001` | Undocumented Rust Unsafe Block | MEDIUM | QUALITY | CWE-242 | Audits `unsafe { ... }` blocks in `.rs` sources lacking a preceding `// SAFETY:` rationale comment. |
+
 
