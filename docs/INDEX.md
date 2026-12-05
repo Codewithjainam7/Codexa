@@ -52,8 +52,12 @@ Welcome to the definitive documentation portal for **Codexa: Deterministic AST C
 * [CR-IAC-010: Terraform RDS Unencrypted Storage & KMS Rotation Disabled](rules/CR-IAC-010.md)
 * [CR-IAC-011: S3 Public Website Hosting & CloudFront Insecure Protocol](rules/CR-IAC-011.md)
 * [CR-IAC-012: Unverified Remote Script Execution in Dockerfile](rules/CR-IAC-012.md)
+* [CR-IAC-013: Hardcoded Secret Baked Into Dockerfile ENV or ARG](rules/CR-IAC-013.md)
 * [CR-IAM-002: Cloud IAM Administrator Policy Attachment](rules/CR-IAM-002.md)
 * [CR-ACTUATOR-001: Spring Boot Actuator Wildcard Exposure](rules/CR-ACTUATOR-001.md)
+* [CR-TF-001: Terraform Database Public Accessibility Enabled](rules/CR-TF-001.md)
+* [CR-SPRING-001: Spring Security CSRF Protection Disabled in Stateful Context](rules/CR-SPRING-001.md)
+* [CR-PY-001: Python Dynamic Code Execution via eval() or exec()](rules/CR-PY-001.md)
 
 ### Advanced Web, Application Protocols & CI/CD
 * [CR-HTTP-001: HTTP Request Smuggling & Hop-by-Hop Header Injection](rules/CR-HTTP-001.md)
@@ -87,6 +91,7 @@ Welcome to the definitive documentation portal for **Codexa: Deterministic AST C
 * [CR-K8S-001: Kubernetes HostPath Mount & Insecure SecurityContext](rules/CR-K8S-001.md)
 * [CR-K8S-002: Kubernetes Secret Ingestion via Environment Variables](rules/CR-K8S-002.md)
 * [CR-K8S-003: Kubernetes Pod Host Namespace Escape Risk](rules/CR-K8S-003.md)
+* [CR-K8S-004: Kubernetes Unconfined Seccomp or AppArmor Profile](rules/CR-K8S-004.md)
 * [CR-HELM-001: Hardcoded Secrets in Helm Chart Values](rules/CR-HELM-001.md)
 * [CR-SUPPLY-001: Dependency Confusion & Supply Chain Insecurity](rules/CR-SUPPLY-001.md)
 
