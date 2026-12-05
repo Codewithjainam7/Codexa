@@ -660,3 +660,49 @@ test("IaC, Spring Actuator, K8s & Python SBOM: detect CR-IAM-002, CR-ACTUATOR-00
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test("CLI Engine Hardening: autofix K8s/Actuator, UUID entropy, cache pruning, SPDX WITH & policy maxMedium", () => {
+  const { applyAutofix } = require("../src/autofix");
+  const { computeDelta } = require("../src/baseline");
+  const { computeFileHashFast, isCacheHit, pruneStaleEntries } = require("../src/cache");
+  const { isHighEntropyToken } = require("../src/entropy");
+  const { LicenseAuditor } = require("../src/licenseAuditor");
+  const { evaluatePolicy } = require("../src/policy");
+  const { generateMarkdownReport } = require("../src/markdownReport");
+  const { SuppressionEngine } = require("../src/suppression");
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-hard-"));
+  const yamlPath = path.join(tmpDir, "pod.yaml");
+  fs.writeFileSync(yamlPath, "spec:\n  hostNetwork: true\n");
+  assert.strictEqual(applyAutofix(yamlPath, { ruleId: "CR-K8S-003", line: 2 }), true);
+  assert(fs.readFileSync(yamlPath, "utf8").includes("hostNetwork: false"));
+
+  const meta = computeFileHashFast(yamlPath);
+  assert.strictEqual(isCacheHit(meta, yamlPath), true);
+  const pruned = pruneStaleEntries({ "pod.yaml": meta, "deleted.js": meta }, tmpDir);
+  assert.strictEqual(Object.keys(pruned).length, 1);
+
+  assert.strictEqual(isHighEntropyToken("550e8400-e29b-41d4-a716-446655440000"), false);
+
+  const auditor = new LicenseAuditor();
+  assert.strictEqual(auditor.classifyLicense("Apache-2.0 WITH LLVM-exception").type, "PERMISSIVE");
+
+  const policy = evaluatePolicy([{ severity: "MEDIUM" }, { severity: "MEDIUM" }], 84, { maxMedium: 1 });
+  assert.strictEqual(policy.passed, false);
+
+  const delta = computeDelta([{ ruleId: "CR-SQL-001", file: "a\\b.java" }], null);
+  assert.strictEqual(delta.newFindings.length, 1);
+
+  const md = generateMarkdownReport({ target: "repo", findings: [{ severity: "HIGH", ruleId: "CR-X", file: "a|b.js", line: 1, title: "Bad | Pipe" }] });
+  assert(md.includes("Bad \\| Pipe"));
+
+  const sup = new SuppressionEngine(tmpDir);
+  const resSup = sup.processSuppressions(
+    [{ ruleId: "CR-SEC-001", file: "x.js", line: 1 }],
+    { "x.js": "const x = 1; // codexa-ignore CR-SEC-*: test ignore" }
+  );
+  assert.strictEqual(resSup.activeFindings.length, 0);
+  assert.strictEqual(resSup.suppressedFindings.length, 1);
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
