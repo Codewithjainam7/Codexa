@@ -49,15 +49,17 @@ async function runDoctor() {
     detail: majorNode >= 18 ? "Meets >= v18 requirement" : "Recommended: upgrade to Node >= v18"
   });
 
-  // 2. Java 21 Check
+  // 2. Java 17+ Check
   try {
     const javaOutput = execSync("java -version 2>&1", { encoding: "utf8" });
-    const isJava21 = javaOutput.includes("21.") || javaOutput.includes('"21');
+    const verMatch = javaOutput.match(/"(\d+)/);
+    const javaMajor = verMatch ? parseInt(verMatch[1], 10) : 0;
+    const isModernJava = javaMajor >= 17;
     results.push({
       name: "Java JDK Runtime",
       version: javaOutput.split("\n")[0].trim(),
-      status: isJava21 ? "PASS" : "INFO",
-      detail: isJava21 ? "Java 21 LTS detected (Virtual Threads enabled)" : "Java detected (Java 21 recommended for full backend pipeline)"
+      status: isModernJava ? "PASS" : "INFO",
+      detail: isModernJava ? `Java ${javaMajor} detected (Backend LTS compatible)` : "Java detected (Java 17+ recommended for full backend pipeline)"
     });
   } catch (e) {
     results.push({

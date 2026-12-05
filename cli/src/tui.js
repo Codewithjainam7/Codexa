@@ -37,7 +37,7 @@ function renderBanner() {
   console.log("  ██║     ██║   ██║██║  ██║██╔══╝   ██╔██╗ ██╔══██║");
   console.log("  ╚██████╗╚██████╔╝██████╔╝███████╗██╔╝ ██╗██║  ██║");
   console.log("   ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝");
-  console.log(`${colors.reset}${colors.fgMuted}  Autonomous Static Analysis & Security Auditing Engine v1.0.0${colors.reset}\n`);
+  console.log(`${colors.reset}${colors.fgMuted}  Autonomous Static Analysis & Security Auditing Engine v3.6.1${colors.reset}\n`);
 }
 
 function renderProgressBar(score, width = 28) {
