@@ -28,6 +28,14 @@ export function getSeverityBadgeStyle(severity) {
         dot: 'bg-blue-400',
         label: 'Medium'
       };
+    case 'INFO':
+      return {
+        bg: 'bg-cyan-500/10',
+        text: 'text-cyan-400',
+        border: 'border-cyan-500/20',
+        dot: 'bg-cyan-400',
+        label: 'Info'
+      };
     case 'LOW':
     default:
       return {
@@ -38,4 +46,9 @@ export function getSeverityBadgeStyle(severity) {
         label: 'Low'
       };
   }
+}
+
+export function getSeverityPriority(severity) {
+  const rank = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, INFO: 0 };
+  return rank[String(severity || 'INFO').toUpperCase()] ?? 0;
 }
