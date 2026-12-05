@@ -69,7 +69,9 @@ class SuppressionEngine {
         const currentLine = lines[finding.line - 1] || "";
         const prevLine = finding.line > 1 ? lines[finding.line - 2] : "";
 
-        const suppressRegex = new RegExp(`codexa-(?:ignore|disable)\\s+${finding.ruleId}(?::\\s*(.*))?`, "i");
+        const escapedId = String(finding.ruleId || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const prefix = escapedId.split("-").slice(0, 2).join("-");
+        const suppressRegex = new RegExp(`codexa-(?:ignore|disable)\\s+(?:${escapedId}|${prefix}-\\*)(?:\\s*:\\s*(.*))?`, "i");
         const match = currentLine.match(suppressRegex) || prevLine.match(suppressRegex);
 
         if (match) {
