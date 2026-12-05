@@ -62,8 +62,8 @@ class ExtendedRulesTest {
                 """);
 
         JavaAstParserService parser = new JavaAstParserService();
-        ParsedJavaFile parsedInsecure = parser.parseFile(insecureCfg, "InsecureSecurityConfig.java");
-        ParsedJavaFile parsedStateless = parser.parseFile(statelessCfg, "StatelessSecurityConfig.java");
+        ParsedJavaFile parsedInsecure = parser.parseFile(insecureCfg, tempDir);
+        ParsedJavaFile parsedStateless = parser.parseFile(statelessCfg, tempDir);
 
         PipelineContext pCtx = new PipelineContext(UUID.randomUUID(), tempDir);
         SpringCsrfDisabledRule rule = new SpringCsrfDisabledRule();
