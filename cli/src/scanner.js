@@ -7,6 +7,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { getRulesForExtension } = require("./rules");
+const { analyzeJsTsStructure } = require("./jsAstAnalyzer");
 
 const IGNORED_DIRS = new Set([
   ".git",
@@ -321,7 +322,19 @@ function scanFile(filePath, rootDir = process.cwd(), options = {}) {
     }
   }
 
-  // 3. Manifest Dependency Audit (pom.xml, package.json, requirements.txt)
+  // 3. Structural Multi-Line JS/TS Analysis (Template SQL & Dynamic eval/Function)
+  if ([".js", ".jsx", ".ts", ".tsx", ".mjs"].includes(ext)) {
+    const astFindings = analyzeJsTsStructure(content, relativePath);
+    for (const af of astFindings) {
+      const dedupKey = `${relativePath}:${af.line}:${af.cwe}`;
+      if (!seenKeys.has(dedupKey)) {
+        seenKeys.add(dedupKey);
+        findings.push(af);
+      }
+    }
+  }
+
+  // 4. Manifest Dependency Audit (pom.xml, package.json, requirements.txt)
   if (fileName === "pom.xml" || fileName === "package.json" || fileName === "requirements.txt") {
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
