@@ -65,6 +65,14 @@ public class EmptyCatchBlockRule implements AnalysisRule {
                 continue;
             }
             if (cc.getBody().getStatements().isEmpty()) {
+                boolean hasBenignRationale = cc.getBody().getAllContainedComments().stream()
+                        .map(c -> c.getContent().toLowerCase())
+                        .anyMatch(txt -> txt.contains("ignore") || txt.contains("expected")
+                                || txt.contains("fallback") || txt.contains("intentional")
+                                || txt.contains("best-effort"));
+                if (hasBenignRationale) {
+                    continue;
+                }
                 int startLine = cc.getBegin().map(p -> p.line).orElse(1);
                 int endLine = cc.getEnd().map(p -> p.line).orElse(startLine);
                 String evidence = snippetExtractor.extractNodeSnippet(cc, parsedFile.getLines());
