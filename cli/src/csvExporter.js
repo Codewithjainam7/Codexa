@@ -6,7 +6,7 @@ function sanitizeCsvCell(value) {
   if (value === null || value === undefined) {
     return "";
   }
-  let str = String(value).trim();
+  let str = String(value).replace(/\0/g, "").trim();
   // Neutralize CSV formula injection (=, +, -, @)
   if (/^[=+\-@\t\r]/.test(str)) {
     str = "'" + str;
