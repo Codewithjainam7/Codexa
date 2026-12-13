@@ -16,7 +16,23 @@ public final class IpAddressValidator {
     public static boolean isLoopback(String host) {
         if (host == null) return false;
         String h = host.trim().toLowerCase();
-        return h.equals("localhost") || h.equals("127.0.0.1") || h.equals("::1") || h.startsWith("127.");
+        return h.equals("localhost")
+                || h.equals("127.0.0.1")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.startsWith("127.")
+                || h.startsWith("::ffff:127.");
+    }
+
+    public static boolean isPrivateIpv6(String ip) {
+        if (ip == null) return false;
+        String lower = ip.trim().toLowerCase();
+        return lower.equals("::1")
+                || lower.startsWith("fc")
+                || lower.startsWith("fd")
+                || lower.startsWith("fe80:")
+                || lower.startsWith("::ffff:10.")
+                || lower.startsWith("::ffff:192.168.");
     }
 
     public static boolean isPrivateIp(String ip) {
