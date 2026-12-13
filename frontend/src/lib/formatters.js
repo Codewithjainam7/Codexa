@@ -28,3 +28,9 @@ export function formatNumber(num) {
   if (num === null || num === undefined) return '0';
   return Number(num).toLocaleString();
 }
+
+export function formatPercentage(value, total) {
+  if (!total || total <= 0) return '0%';
+  const pct = Math.round((Number(value || 0) / Number(total)) * 100);
+  return `${Math.max(0, Math.min(100, pct))}%`;
+}
