@@ -288,7 +288,7 @@ function scanFile(filePath, rootDir = process.cwd(), options = {}) {
 
       const match = rule.check(codeLine, lineNum, ctx);
       if (match) {
-        const dedupKey = `${relativePath}:${lineNum}:${rule.cwe}`;
+        const dedupKey = `${relativePath}:${lineNum}:${rule.id}`;
         if (seenKeys.has(dedupKey)) {
           continue;
         }
