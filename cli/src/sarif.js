@@ -38,9 +38,13 @@ function generateSarif(scanResult) {
     }
   }
 
+  const rulesList = Array.from(rulesMap.values());
+  const ruleIndexMap = new Map(rulesList.map((r, idx) => [r.id, idx]));
+
   const results = findings.map(f => {
     const entry = {
       ruleId: f.ruleId,
+      ruleIndex: ruleIndexMap.get(f.ruleId) ?? 0,
       level: toSarifSeverity(f.severity),
       message: { text: `${f.title}: ${f.description}` },
       locations: [
@@ -82,8 +86,11 @@ function generateSarif(scanResult) {
             name: "Codexa Static Analysis CLI",
             version: "3.6.1",
             informationUri: "https://github.com/Codewithjainam7/Codexa",
-            rules: Array.from(rulesMap.values())
+            rules: rulesList
           }
+        },
+        automationDetails: {
+          id: "codexa/static-audit"
         },
         invocations: [
           {
