@@ -94,5 +94,17 @@ test("Structural JS/TS Analyzer & Extended Cloud/Runtime Rules + CLI --rule Filt
   assert.strictEqual(parsed.findings.length, 1);
   assert.strictEqual(parsed.findings[0].ruleId, "CR-TF-001");
 
+  // Multi-line execSync template interpolation & CR-SQL-002 / CR-CRYPTO-003
+  const multiExec = "const { execSync } = require('child_process');\nexecSync(`\n  tar -czf ${archiveName}\n`);\n";
+  const execHits = analyzeJsTsStructure(multiExec, "pack.js");
+  assert(execHits.some(h => h.ruleId === "CR-CMD-001"), "Expected multi-line template execSync CR-CMD-001");
+
+  fs.writeFileSync(path.join(tmpDir, "JdbcRepo.java"), "jdbcTemplate.queryForList(\"SELECT * FROM t WHERE a = '\" + x + \"'\");\n");
+  fs.writeFileSync(path.join(tmpDir, "JwtSvc.java"), "String t = Jwts.builder().setSubject(\"u\").compact();\n");
+  const extraRes = scanProject(tmpDir);
+  const extraIds = new Set(extraRes.findings.map(f => f.ruleId));
+  assert(extraIds.has("CR-SQL-002"), "Expected CR-SQL-002");
+  assert(extraIds.has("CR-CRYPTO-003"), "Expected CR-CRYPTO-003");
+
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
