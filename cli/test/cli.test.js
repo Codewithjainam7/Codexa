@@ -706,3 +706,27 @@ test("CLI Engine Hardening: autofix K8s/Actuator, UUID entropy, cache pruning, S
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test("Scanner .codexaignore globs, SARIF automationDetails, JUnit system-out & CR-GHA-003", () => {
+  const { generateJunitReport } = require("../src/junitReporter");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-b25-"));
+
+  fs.writeFileSync(path.join(tmpDir, ".codexaignore"), "ignored/*.js\n");
+  fs.mkdirSync(path.join(tmpDir, "ignored"));
+  fs.writeFileSync(path.join(tmpDir, "ignored", "skip.js"), "eval(userInput);\n");
+  fs.writeFileSync(path.join(tmpDir, "ci.yml"), "name: CI\npermissions: write-all\n");
+
+  const res = scanProject(tmpDir);
+  assert(res.findings.some(f => f.ruleId === "CR-GHA-003"), "Expected CR-GHA-003");
+  assert(!res.findings.some(f => f.file.includes("skip.js")), "Expected .codexaignore glob to skip ignored/skip.js");
+
+  const sarif = generateSarif(res);
+  assert.strictEqual(sarif.runs[0].automationDetails.id, "codexa/static-audit");
+  assert.strictEqual(typeof sarif.runs[0].results[0].ruleIndex, "number");
+
+  const junit = generateJunitReport(res);
+  assert(junit.includes('skipped="0"'));
+  assert(junit.includes("<system-out>"));
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
