@@ -128,6 +128,27 @@ function analyzeJsTsStructure(rawCode, relPath) {
     });
   }
 
+  // 3. Multi-line child_process exec/execSync with template literal interpolation
+  const templateExecSink = /\b(?:exec|execSync)\s*\(\s*`([^`]*)`/g;
+  while ((m = templateExecSink.exec(clean)) !== null) {
+    const body = m[1];
+    if (/\$\{[^}]+\}/.test(body)) {
+      const line = lineNumberAt(clean, m.index);
+      findings.push({
+        ruleId: "CR-CMD-001",
+        title: "OS Command Injection via Multi-Line Template Interpolation",
+        category: "SECURITY",
+        severity: "CRITICAL",
+        cwe: "CWE-78",
+        file: relPath,
+        line,
+        snippet: (lines[line - 1] || "").trim().slice(0, 120),
+        description: "Multi-line shell command template interpolates dynamic ${...} expressions directly into exec/execSync.",
+        remediation: "Use execFileSync / spawnSync with an argument array and shell: false."
+      });
+    }
+  }
+
   return findings;
 }
 
