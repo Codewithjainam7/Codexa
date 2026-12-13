@@ -8,7 +8,7 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-152%20Passing%20(100%25)-emerald.svg)]()
 [![Production Status](https://img.shields.io/badge/Render%20Cloud-LIVE%20%7C%20UP-success.svg)](https://codexa-ye85.onrender.com)
-[![Rules](https://img.shields.io/badge/Rules-80%2B%20AST%20%26%20Polyglot-purple.svg)](docs/RULES_CATALOG.md)
+[![Rules](https://img.shields.io/badge/Rules-85%2B%20AST%20%26%20Polyglot-purple.svg)](docs/RULES_CATALOG.md)
 [![Scale](https://img.shields.io/badge/Ingestion-3%20GB%20%7C%2050%2C000%20Files-blue.svg)](docs/benchmarks/performance-targets.md)
 [![Taint](https://img.shields.io/badge/Taint%20Analysis-Interprocedural-orange.svg)](docs/architecture/taint-analysis-engine.md)
 [![CallGraph](https://img.shields.io/badge/Call%20Graph-Interprocedural-blue.svg)](docs/architecture/call-graph-engine.md)
