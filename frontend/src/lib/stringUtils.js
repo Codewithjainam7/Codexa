@@ -17,3 +17,10 @@ export function capitalize(str) {
   if (!str) return '';
   return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
 }
+
+export function truncateMiddle(str, maxLen = 48) {
+  if (!str || str.length <= maxLen) return str || '';
+  if (maxLen <= 5) return str.slice(0, maxLen);
+  const keep = Math.floor((maxLen - 3) / 2);
+  return `${str.slice(0, keep)}...${str.slice(str.length - (maxLen - 3 - keep))}`;
+}
