@@ -58,6 +58,10 @@ Welcome to the definitive documentation portal for **Codexa: Deterministic AST C
 * [CR-TF-001: Terraform Database Public Accessibility Enabled](rules/CR-TF-001.md)
 * [CR-SPRING-001: Spring Security CSRF Protection Disabled in Stateful Context](rules/CR-SPRING-001.md)
 * [CR-PY-001: Python Dynamic Code Execution via eval() or exec()](rules/CR-PY-001.md)
+* [CR-DOCKER-001: Dockerfile Missing HEALTHCHECK Instruction](rules/CR-DOCKER-001.md)
+* [CR-GHA-003: GitHub Actions Broad write-all Token Permissions](rules/CR-GHA-003.md)
+* [CR-SQL-002: Spring JdbcTemplate Dynamic SQL Concatenation](rules/CR-SQL-002.md)
+* [CR-CRYPTO-003: JWT Builder Missing Token Expiration Claim](rules/CR-CRYPTO-003.md)
 
 ### Advanced Web, Application Protocols & CI/CD
 * [CR-HTTP-001: HTTP Request Smuggling & Hop-by-Hop Header Injection](rules/CR-HTTP-001.md)
@@ -92,6 +96,7 @@ Welcome to the definitive documentation portal for **Codexa: Deterministic AST C
 * [CR-K8S-002: Kubernetes Secret Ingestion via Environment Variables](rules/CR-K8S-002.md)
 * [CR-K8S-003: Kubernetes Pod Host Namespace Escape Risk](rules/CR-K8S-003.md)
 * [CR-K8S-004: Kubernetes Unconfined Seccomp or AppArmor Profile](rules/CR-K8S-004.md)
+* [CR-K8S-005: Kubernetes Container Missing CPU/Memory Resource Limits](rules/CR-K8S-005.md)
 * [CR-HELM-001: Hardcoded Secrets in Helm Chart Values](rules/CR-HELM-001.md)
 * [CR-SUPPLY-001: Dependency Confusion & Supply Chain Insecurity](rules/CR-SUPPLY-001.md)
 
