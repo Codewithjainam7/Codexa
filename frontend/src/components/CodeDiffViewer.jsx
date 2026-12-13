@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Copy, Check, Code2, ShieldAlert, Cpu, Terminal, CheckCircle2 } from 'lucide-react';
 
-export default function CodeDiffViewer({ originalCode, suggestedFix, ruleId, isAiAssisted = true }) {
+export default function CodeDiffViewer({ originalCode, suggestedFix, ruleId, isAiAssisted = true, language = 'Code' }) {
   const [copied, setCopied] = useState(false);
 
   // Clean suggested fix: parse out markdown fences or explanation preamble if present
@@ -154,7 +154,7 @@ export default function CodeDiffViewer({ originalCode, suggestedFix, ruleId, isA
               <span className="text-[11px] text-emerald-300 font-mono pl-1 flex items-center space-x-1">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Remediated Implementation</span>
-                <span className="text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-400 px-1.5 py-0.2 rounded border border-emerald-500/20">Java</span>
+                <span className="text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-400 px-1.5 py-0.2 rounded border border-emerald-500/20">{language}</span>
               </span>
             </div>
             <div className="flex items-center space-x-2">
