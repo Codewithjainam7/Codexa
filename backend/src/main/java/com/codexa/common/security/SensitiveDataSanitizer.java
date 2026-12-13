@@ -11,6 +11,7 @@ public final class SensitiveDataSanitizer {
 
     private static final Pattern BEARER_PATTERN = Pattern.compile("(?i)Bearer\\s+[A-Za-z0-9\\-_\\.=]+");
     private static final Pattern API_KEY_PATTERN = Pattern.compile("(?i)(api[_-]?key|secret|password|token)\\s*[=:]\\s*['\"]?([^'\"\\s]{4,})['\"]?");
+    private static final Pattern PEM_KEY_PATTERN = Pattern.compile("(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----");
 
     public static String maskBearerToken(String input) {
         if (input == null) return null;
@@ -19,7 +20,8 @@ public final class SensitiveDataSanitizer {
 
     public static String maskCredentials(String input) {
         if (input == null) return null;
-        return API_KEY_PATTERN.matcher(input).replaceAll("$1=***REDACTED***");
+        String masked = PEM_KEY_PATTERN.matcher(input).replaceAll("-----BEGIN PRIVATE KEY-----[REDACTED]-----END PRIVATE KEY-----");
+        return API_KEY_PATTERN.matcher(masked).replaceAll("$1=***REDACTED***");
     }
 
     public static String maskAll(String input) {
