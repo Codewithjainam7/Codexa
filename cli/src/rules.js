@@ -1370,7 +1370,7 @@ const RULES = [
     cwe: "CWE-89",
     fileExtensions: [".java"],
     check: (line) => {
-      if (/jdbcTemplate\.(?:queryForObject|queryForList|queryForMap|update|execute)\s*\(\s*["'][^"']*["']\s*\+/i.test(line)) {
+      if (/jdbcTemplate\.(?:queryForObject|queryForList|queryForMap|update|execute)\s*\(\s*(?:"[^"]*"|'[^']*')\s*\+/i.test(line)) {
         return {
           description: "JdbcTemplate query concatenates dynamic expressions directly into SQL instead of using bind parameters.",
           remediation: "Replace string concatenation with '?' placeholders and bind arguments via varargs."
