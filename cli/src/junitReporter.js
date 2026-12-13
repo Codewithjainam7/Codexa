@@ -26,7 +26,7 @@ function generateJunitReport(scanResult) {
   const lines = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<testsuites name="Codexa Static Analysis" tests="${totalTests}" failures="${findings.length}" time="${durationSec}">`,
-    `  <testsuite name="Codexa Audit (${escapeXml(target)})" tests="${totalTests}" failures="${findings.length}" errors="0" time="${durationSec}">`
+    `  <testsuite name="Codexa Audit (${escapeXml(target)})" tests="${totalTests}" failures="${findings.length}" errors="0" skipped="0" time="${durationSec}">`
   ];
 
   if (findings.length === 0) {
@@ -43,6 +43,9 @@ function generateJunitReport(scanResult) {
     }
   }
 
+  const score = scanResult?.metrics?.score ?? 100;
+  const grade = scanResult?.metrics?.grade ?? "A+";
+  lines.push(`    <system-out>${escapeXml(`Files: ${filesScanned}, Findings: ${findings.length}, Score: ${score}/100 (${grade})`)}</system-out>`);
   lines.push(`  </testsuite>`);
   lines.push(`</testsuites>`);
   return lines.join("\n") + "\n";
