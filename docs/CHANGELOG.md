@@ -4,6 +4,12 @@ All notable changes to the Codexa Code Security & Production Readiness Platform 
 
 ---
 
+## [3.6.3] - 2026-12-13
+### Operational Probes, Multi-Line Template CMDi & Utility Hardening
+- **New Security & Operational Rules**: Added `CR-DOCKER-001` (missing `HEALTHCHECK`), `CR-GHA-003` (`permissions: write-all`), `CR-SQL-002` (`JdbcTemplate` SQL concatenation), `CR-CRYPTO-003` (JWT missing expiration), and `CR-K8S-005` (missing K8s `resources.limits`).
+- **CLI Scanner & Reporter Upgrades**: Added `.codexaignore` file/glob skipping in `scanner.js`, multi-line `exec`/`execSync` template interpolation detection in `jsAstAnalyzer.js`, SARIF `automationDetails` & `ruleIndex`, and JUnit `<system-out>` telemetry.
+- **Backend & Frontend Hardening**: Added IPv6 loopback/ULA checks in `IpAddressValidator`, PEM private-key masking in `SensitiveDataSanitizer`, pipe escaping in `MarkdownTableBuilder`, `isSafeHttpUrl`, `truncateMiddle`, and fixed whitespace search tokenization in `searchMatcher.js`.
+
 ## [3.6.2] - 2026-12-06
 ### Structural JS/TS Analyzer, Polyglot Rules & Full-Stack CI Hardening
 - **Multi-Line JS/TS Structural Analyzer**: Added `cli/src/jsAstAnalyzer.js` for comment-preserving multi-line template SQL interpolation and dynamic `eval`/`Function` inspection, wired into `scanFile`.
