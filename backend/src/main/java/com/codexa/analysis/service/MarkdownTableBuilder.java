@@ -16,8 +16,17 @@ public class MarkdownTableBuilder {
         return this;
     }
 
+    private String escapeCell(String cell) {
+        if (cell == null) return "";
+        return cell.replace("|", "\\|").replace("\r\n", " ").replace("\n", " ");
+    }
+
     public MarkdownTableBuilder addRow(String... cells) {
-        rows.add(List.of(cells));
+        List<String> sanitized = new ArrayList<>(cells.length);
+        for (String c : cells) {
+            sanitized.add(escapeCell(c));
+        }
+        rows.add(sanitized);
         return this;
     }
 
