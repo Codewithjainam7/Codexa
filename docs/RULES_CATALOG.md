@@ -186,4 +186,16 @@
 | [`CR-IAC-013`](rules/CR-IAC-013.md) | Hardcoded Secret Baked Into Dockerfile ENV or ARG | HIGH | SECURITY | CWE-798 | Detects plaintext credential defaults inside `Dockerfile` `ENV` or `ARG` instructions. |
 | `CR-RUST-001` | Undocumented Rust Unsafe Block | MEDIUM | QUALITY | CWE-242 | Audits `unsafe { ... }` blocks in `.rs` sources lacking a preceding `// SAFETY:` rationale comment. |
 
+---
+
+## 14. Operational Probes, CI/CD Token Scopes & JDBC/JWT Hardening (v3.6.3)
+
+| Rule ID | Title | Severity | Category | CWE ID | Detection Target & Logic |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [`CR-DOCKER-001`](rules/CR-DOCKER-001.md) | Dockerfile Missing HEALTHCHECK Instruction | LOW | OPERATIONS | CWE-703 | Flags container definitions specifying `ENTRYPOINT` or `CMD` without a `HEALTHCHECK` probe. |
+| [`CR-GHA-003`](rules/CR-GHA-003.md) | GitHub Actions Broad write-all Token Permissions | HIGH | SECURITY | CWE-269 | Flags workflow definitions granting `permissions: write-all` instead of least-privilege scopes. |
+| [`CR-SQL-002`](rules/CR-SQL-002.md) | Spring JdbcTemplate Dynamic SQL Concatenation | CRITICAL | SECURITY | CWE-89 | Detects `JdbcTemplate` query/update calls concatenating strings directly into SQL. |
+| [`CR-CRYPTO-003`](rules/CR-CRYPTO-003.md) | JWT Builder Missing Token Expiration Claim | MEDIUM | SECURITY | CWE-613 | Flags `Jwts.builder()` invocations omitting `.expiration(...)` / `.setExpiration(...)`. |
+| [`CR-K8S-005`](rules/CR-K8S-005.md) | Kubernetes Container Missing CPU/Memory Resource Limits | MEDIUM | OPERATIONS | CWE-770 | Flags Deployment/Pod/StatefulSet container specs omitting `resources.limits`. |
+
 
