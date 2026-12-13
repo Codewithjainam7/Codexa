@@ -22,7 +22,7 @@ class HealthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.appName").value("Codexa Security Platform"))
-                .andExpect(jsonPath("$.version").value("3.6.1"))
-                .andExpect(jsonPath("$.ruleCatalogCount").value(78));
+                .andExpect(jsonPath("$.version").value("3.6.3"))
+                .andExpect(jsonPath("$.ruleCatalogCount").value(83));
     }
 }
