@@ -13,7 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 
 // Configuration from environment variables
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
@@ -146,12 +146,12 @@ const RULES = [
  */
 function getGitDiff() {
   try {
-    const diffOutput = execSync(`git diff -U0 ${BASE_REF}...${HEAD_REF}`, { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+    const diffOutput = execFileSync('git', ['diff', '-U0', `${BASE_REF}...${HEAD_REF}`], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
     return diffOutput;
   } catch (err) {
     console.warn(`Could not run git diff against ${BASE_REF}:`, err.message);
     // Fall back to diff against HEAD~1
-    return execSync('git diff -U0 HEAD~1...HEAD', { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+    return execFileSync('git', ['diff', '-U0', 'HEAD~1...HEAD'], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
   }
 }
 
@@ -331,7 +331,7 @@ function main() {
 
   let commitId = 'HEAD';
   try {
-    commitId = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim();
+    commitId = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   } catch (e) {
     // fallback
   }

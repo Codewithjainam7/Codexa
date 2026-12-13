@@ -1,4 +1,4 @@
-const { execSync } = require("child_process");
+const { execFileSync } = require("child_process");
 const path = require("path");
 
 /**
@@ -56,8 +56,9 @@ class BlameEngine {
 
     try {
       const fullPath = path.resolve(this.projectDir, filePath);
-      const output = execSync(
-        `git blame -L ${lineNumber},${lineNumber} --porcelain -- "${fullPath}"`,
+      const output = execFileSync(
+        "git",
+        ["blame", "-L", `${lineNumber},${lineNumber}`, "--porcelain", "--", fullPath],
         { cwd: this.projectDir, stdio: ["ignore", "pipe", "ignore"], encoding: "utf-8" }
       );
 
