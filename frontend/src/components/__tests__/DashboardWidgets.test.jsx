@@ -8,6 +8,11 @@ import CognitiveComplexityHeatmap from '../CognitiveComplexityHeatmap';
 import { calculateSeverityBreakdown } from '../../lib/riskCalculator';
 import { detectLanguageFromPath } from '../../lib/langDetector';
 import { getSeverityPriority } from '../../lib/severityBadges';
+import { isSafeHttpUrl } from '../../lib/urlUtils';
+import { isValidZipFile, normalizeGitHubRepoUrl } from '../../lib/validators';
+import { truncateMiddle } from '../../lib/stringUtils';
+import { formatPercentage } from '../../lib/formatters';
+import { matchFindingFields } from '../../lib/searchMatcher';
 
 describe('Dashboard Visual Components', () => {
   it('AttackSurfaceMap toggles Crit/High Only filter accurately', () => {
@@ -78,5 +83,13 @@ describe('Dashboard Visual Components', () => {
     expect(detectLanguageFromPath('infra/Dockerfile.prod')).toBe('dockerfile');
     expect(detectLanguageFromPath('main.tf')).toBe('hcl');
     expect(getSeverityPriority('CRITICAL')).toBeGreaterThan(getSeverityPriority('LOW'));
+
+    expect(isSafeHttpUrl('https://github.com/org/repo')).toBe(true);
+    expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false);
+    expect(isValidZipFile({ name: 'ARCHIVE.ZIP', type: '', size: 1024 }).valid).toBe(true);
+    expect(normalizeGitHubRepoUrl('https://github.com/org/repo.git/')).toBe('https://github.com/org/repo');
+    expect(truncateMiddle('backend/src/main/java/com/codexa/rules/SqlInjectionRule.java', 30)).toContain('...');
+    expect(formatPercentage(3, 4)).toBe('75%');
+    expect(matchFindingFields({ ruleId: 'CR-SQL-001', title: 'SQL Injection', filePath: 'UserRepo.java' }, 'sql userrepo')).toBe(true);
   });
 });
