@@ -1343,6 +1343,61 @@ const RULES = [
       }
       return null;
     }
+  },
+  {
+    id: "CR-GHA-003",
+    title: "GitHub Actions Broad write-all Token Permissions",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-269",
+    fileExtensions: [".yml", ".yaml"],
+    check: (line, lineNum, ctx) => {
+      const normalized = (ctx?.fileName || "").toLowerCase();
+      if (/^\s*permissions\s*:\s*write-all\b/i.test(line) && (normalized.endsWith(".yml") || normalized.endsWith(".yaml"))) {
+        return {
+          description: "GitHub Actions workflow grants broad write-all GITHUB_TOKEN permissions.",
+          remediation: "Enforce least-privilege job permissions (e.g., permissions: { contents: read })."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-SQL-002",
+    title: "Spring JdbcTemplate Dynamic SQL Concatenation",
+    category: "SECURITY",
+    severity: "CRITICAL",
+    cwe: "CWE-89",
+    fileExtensions: [".java"],
+    check: (line) => {
+      if (/jdbcTemplate\.(?:queryForObject|queryForList|queryForMap|update|execute)\s*\(\s*["'][^"']*["']\s*\+/i.test(line)) {
+        return {
+          description: "JdbcTemplate query concatenates dynamic expressions directly into SQL instead of using bind parameters.",
+          remediation: "Replace string concatenation with '?' placeholders and bind arguments via varargs."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-CRYPTO-003",
+    title: "JWT Builder Missing Token Expiration Claim",
+    category: "SECURITY",
+    severity: "MEDIUM",
+    cwe: "CWE-613",
+    fileExtensions: [".java"],
+    check: (line, lineNum, ctx) => {
+      if (/Jwts\.builder\s*\(\)/.test(line)) {
+        const content = ctx?.codeContent || "";
+        if (!content.includes("setExpiration") && !content.includes(".expiration(")) {
+          return {
+            description: "Jwts.builder() constructs JWT tokens without setting an expiration claim.",
+            remediation: "Configure .expiration(...) with a short-lived TTL and refresh token rotation."
+          };
+        }
+      }
+      return null;
+    }
   }
 ];
 
