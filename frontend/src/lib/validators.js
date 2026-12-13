@@ -21,5 +21,5 @@ export function isValidZipFile(file, maxBytes = 3221225472) { // 3GB default max
 
 export function normalizeGitHubRepoUrl(url) {
   if (!url || typeof url !== 'string') return '';
-  return url.trim().replace(/\.git$/i, '').replace(/\/+$/, '');
+  return url.trim().replace(/\/+$/, '').replace(/\.git$/i, '');
 }
