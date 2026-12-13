@@ -296,7 +296,7 @@ _Audited deterministically by CODEXA AST Engine_`;
             <div>
               <h3 className="text-sm font-bold text-white font-display flex items-center gap-1.5">
                 <span>Export &amp; Share Audit</span>
-                <span className="text-[9px] font-mono font-bold uppercase bg-blue-500/20 text-blue-400 px-1.5 py-0.2 rounded border border-blue-500/30">v2.4</span>
+                <span className="text-[9px] font-mono font-bold uppercase bg-blue-500/20 text-blue-400 px-1.5 py-0.2 rounded border border-blue-500/30">v3.6</span>
               </h3>
               <p className="text-[10.5px] text-slate-400 font-mono truncate max-w-[240px]">
                 {job?.sourceIdentifier || 'Codebase Report'}
@@ -314,7 +314,7 @@ _Audited deterministically by CODEXA AST Engine_`;
 
         {/* Format Selector Tabs */}
         <div className="px-5 pt-3 pb-2">
-          <div className="grid grid-cols-5 gap-1.5 p-1 bg-slate-900/90 rounded-2xl border border-slate-800">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 p-1 bg-slate-900/90 rounded-2xl border border-slate-800">
             {[
               { id: 'pdf', label: 'PDF Print', icon: Printer, color: 'text-rose-400' },
               { id: 'html', label: 'HTML', icon: FileText, color: 'text-blue-400' },
