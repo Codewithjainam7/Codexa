@@ -189,6 +189,27 @@ function shouldSkipPath(filePath, rootDir) {
   if (IGNORED_FILES.has(base.toLowerCase())) return true;
   if (IGNORED_FILE_PATTERNS.some(p => p.test(base))) return true;
 
+  // Support path patterns in root .codexaignore (entries containing / or *)
+  const ignoreFile = path.join(rootDir, ".codexaignore");
+  if (fs.existsSync(ignoreFile)) {
+    try {
+      const raw = fs.readFileSync(ignoreFile, "utf8");
+      for (const entry of raw.split(/\r?\n/)) {
+        const pat = entry.trim().replace(/\\/g, "/");
+        if (!pat || pat.startsWith("#") || /^CR-/i.test(pat)) continue;
+        if (pat.endsWith("/") && (rel.startsWith(pat) || rel.includes(`/${pat}`))) return true;
+        if (pat.includes("*")) {
+          const re = new RegExp("^" + pat.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$");
+          if (re.test(rel) || re.test(base)) return true;
+        } else if (rel === pat || base === pat) {
+          return true;
+        }
+      }
+    } catch {
+      // ignore unreadable .codexaignore
+    }
+  }
+
   // Exclude Codexa's own rule definitions, compiled static bundles, and test harness scripts
   const lowerRel = rel.toLowerCase();
   if (
