@@ -197,6 +197,8 @@ async function handleSbom(sbomArgs) {
       bom = generator.generateFromPackageJson();
     } else if (fs.existsSync(path.join(resolved, "requirements.txt"))) {
       bom = generator.generateFromRequirementsTxt();
+    } else if (fs.existsSync(path.join(resolved, "pom.xml"))) {
+      bom = generator.generateFromPomXml();
     } else {
       bom = generator.generateSbom({ name: path.basename(resolved), version: "1.0.0" }, []);
     }
@@ -338,7 +340,7 @@ async function main() {
     case "version":
     case "--version":
     case "-v":
-      console.log("Codexa Static Analysis & Security Auditing CLI v3.6.1 (AST, JUnit & CycloneDX Engine)");
+      console.log("Codexa Static Analysis & Security Auditing CLI v3.6.4 (AST, JUnit & CycloneDX Engine)");
       break;
     default:
       console.error(`Unknown command: '${cmd}'. Run 'codexa help' for available commands.`);
