@@ -43,6 +43,10 @@ public class EntropyCalculator {
         if (token == null || token.length() < 16) {
             return false;
         }
+        // Exempt standard UUIDv4 / RFC 4122 identifiers
+        if (token.matches("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")) {
+            return false;
+        }
 
         double entropy = calculateShannonEntropy(token);
 
