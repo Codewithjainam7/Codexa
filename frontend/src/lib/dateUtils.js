@@ -3,7 +3,9 @@
  */
 export function formatRelativeTime(isoString) {
   if (!isoString) return 'Just now';
-  const diffSec = Math.floor((Date.now() - new Date(isoString).getTime()) / 1000);
+  const parsed = new Date(isoString).getTime();
+  if (Number.isNaN(parsed)) return 'Just now';
+  const diffSec = Math.floor((Date.now() - parsed) / 1000);
   if (diffSec < 60) return `${Math.max(1, diffSec)}s ago`;
   if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
   if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
