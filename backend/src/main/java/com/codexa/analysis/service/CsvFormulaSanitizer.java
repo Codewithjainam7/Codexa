@@ -13,7 +13,7 @@ public final class CsvFormulaSanitizer {
         if (input == null || input.isEmpty()) {
             return "";
         }
-        String cleaned = input.replace("\0", "");
+        String cleaned = input.replace("\0", "").trim();
         if (cleaned.isEmpty()) {
             return "";
         }
