@@ -730,3 +730,36 @@ test("Scanner .codexaignore globs, SARIF automationDetails, JUnit system-out & C
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test("Maven pom.xml CycloneDX SBOM & CR-TF-002 / CR-K8S-006 Autofixers", () => {
+  const { CycloneDxSbomGenerator } = require("../src/sbomGenerator");
+  const { applyAutofix } = require("../src/autofix");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-pom-"));
+
+  fs.writeFileSync(path.join(tmpDir, "pom.xml"), `
+    <project>
+      <dependencies>
+        <dependency>
+          <groupId>org.springframework.boot</groupId>
+          <artifactId>spring-boot-starter-web</artifactId>
+          <version>3.3.3</version>
+        </dependency>
+      </dependencies>
+    </project>
+  `);
+  const bom = new CycloneDxSbomGenerator(tmpDir).generateFromPomXml("demo-java");
+  assert.strictEqual(bom.components.length, 1);
+  assert.strictEqual(bom.components[0].purl, "pkg:maven/org.springframework.boot/spring-boot-starter-web@3.3.3");
+
+  const tfPath = path.join(tmpDir, "ebs.tf");
+  fs.writeFileSync(tfPath, "encrypted = false\n");
+  assert.strictEqual(applyAutofix(tfPath, { ruleId: "CR-TF-002", line: 1 }), true);
+  assert(fs.readFileSync(tfPath, "utf8").includes("encrypted = true"));
+
+  const k8sPath = path.join(tmpDir, "pod.yaml");
+  fs.writeFileSync(k8sPath, "automountServiceAccountToken: true\n");
+  assert.strictEqual(applyAutofix(k8sPath, { ruleId: "CR-K8S-006", line: 1 }), true);
+  assert(fs.readFileSync(k8sPath, "utf8").includes("automountServiceAccountToken: false"));
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
