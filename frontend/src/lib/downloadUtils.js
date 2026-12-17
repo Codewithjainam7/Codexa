@@ -17,3 +17,8 @@ export function downloadText(text, filename, mimeType = 'text/plain') {
   const blob = new Blob([text], { type: mimeType });
   downloadBlob(blob, filename);
 }
+
+export function downloadJson(data, filename = 'codexa-export.json') {
+  const content = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+  downloadText(content, filename, 'application/json');
+}
