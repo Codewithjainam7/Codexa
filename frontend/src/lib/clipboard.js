@@ -2,10 +2,11 @@
  * Resilient clipboard utility that works across secure (HTTPS) and local contexts.
  */
 export async function copyToClipboard(text) {
-  if (!text) return false;
+  if (text === null || text === undefined || text === '') return false;
+  const normalized = String(text);
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(normalized);
       return true;
     }
   } catch (_) {}
@@ -13,7 +14,7 @@ export async function copyToClipboard(text) {
   try {
     if (typeof document !== 'undefined') {
       const el = document.createElement('textarea');
-      el.value = text;
+      el.value = normalized;
       el.setAttribute('readonly', '');
       el.style.position = 'absolute';
       el.style.left = '-9999px';
