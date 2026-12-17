@@ -106,5 +106,20 @@ test("Structural JS/TS Analyzer & Extended Cloud/Runtime Rules + CLI --rule Filt
   assert(extraIds.has("CR-SQL-002"), "Expected CR-SQL-002");
   assert(extraIds.has("CR-CRYPTO-003"), "Expected CR-CRYPTO-003");
 
+  // Extended v3.6.4 rules + multi-line dangerouslySetInnerHTML AST detection
+  const jsxUnsafe = "export const Card = ({html}) => (\n  <div\n    dangerouslySetInnerHTML={{\n      __html: html\n    }}\n  />\n);\n";
+  const jsxHits = analyzeJsTsStructure(jsxUnsafe, "Card.jsx");
+  assert(jsxHits.some(h => h.ruleId === "CR-JS-001"), "Expected multi-line dangerouslySetInnerHTML CR-JS-001");
+
+  fs.writeFileSync(path.join(tmpDir, "sa.yaml"), "automountServiceAccountToken: true\n");
+  fs.writeFileSync(path.join(tmpDir, "ebs.tf"), "encrypted = false\n");
+  fs.writeFileSync(path.join(tmpDir, "Temp.java"), "File.createTempFile(\"a\", \".tmp\");\n");
+  fs.writeFileSync(path.join(tmpDir, "exec.py"), "subprocess.run(cmd, shell=True)\n");
+  const v364Res = scanProject(tmpDir);
+  const v364Ids = new Set(v364Res.findings.map(f => f.ruleId));
+  for (const r of ["CR-K8S-006", "CR-TF-002", "CR-JAVA-001", "CR-PY-002"]) {
+    assert(v364Ids.has(r), `Expected ${r}, got: ${[...v364Ids].join(", ")}`);
+  }
+
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
