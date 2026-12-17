@@ -198,4 +198,16 @@
 | [`CR-CRYPTO-003`](rules/CR-CRYPTO-003.md) | JWT Builder Missing Token Expiration Claim | MEDIUM | SECURITY | CWE-613 | Flags `Jwts.builder()` invocations omitting `.expiration(...)` / `.setExpiration(...)`. |
 | [`CR-K8S-005`](rules/CR-K8S-005.md) | Kubernetes Container Missing CPU/Memory Resource Limits | MEDIUM | OPERATIONS | CWE-770 | Flags Deployment/Pod/StatefulSet container specs omitting `resources.limits`. |
 
+---
+
+## 15. Kubernetes Tokens, Block Encryption, DOM XSS & Polyglot Hardening (v3.6.4)
+
+| Rule ID | Title | Severity | Category | CWE ID | Detection Target & Logic |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [`CR-K8S-006`](rules/CR-K8S-006.md) | Kubernetes ServiceAccount Token Automount Enabled | MEDIUM | SECURITY | CWE-269 | Flags `automountServiceAccountToken: true` mounting Kubernetes API credentials unnecessarily. |
+| [`CR-TF-002`](rules/CR-TF-002.md) | Terraform Unencrypted Block Storage Volume | HIGH | SECURITY | CWE-311 | Detects Terraform EBS/disk configurations setting `encrypted = false`. |
+| [`CR-JAVA-001`](rules/CR-JAVA-001.md) | Insecure Temporary File Creation via File.createTempFile | MEDIUM | SECURITY | CWE-377 | Flags `File.createTempFile()` with permissive temp permissions instead of `Files.createTempFile()`. |
+| [`CR-JS-001`](rules/CR-JS-001.md) | Unsafe DOM HTML Injection (innerHTML / dangerouslySetInnerHTML) | HIGH | SECURITY | CWE-79 | Detects raw `.innerHTML =` or `dangerouslySetInnerHTML` without `DOMPurify.sanitize()`. |
+| [`CR-PY-002`](rules/CR-PY-002.md) | Python Subprocess Invocation with shell=True / os.system | HIGH | SECURITY | CWE-78 | Flags `subprocess.*(..., shell=True)` and `os.system()` calls exposing shell injection. |
+
 
