@@ -220,9 +220,22 @@ export default function FileTreeExplorer({ findings = [], selectedFile, onSelect
           type="text"
           value={fileSearch}
           onChange={(e) => setFileSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && fileSearch) setFileSearch('');
+          }}
           placeholder="Filter files..." aria-label="Search files"
-          className="w-full pl-8 pr-2.5 py-1.5 bg-[var(--bg-recessed)] border border-[var(--border-subtle)] rounded-lg text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
+          className="w-full pl-8 pr-7 py-1.5 bg-[var(--bg-recessed)] border border-[var(--border-subtle)] rounded-lg text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
         />
+        {fileSearch && (
+          <button
+            type="button"
+            onClick={() => setFileSearch('')}
+            aria-label="Clear file filter"
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            ✕
+          </button>
+        )}
       </div>
 
       {/* File Tree List */}
