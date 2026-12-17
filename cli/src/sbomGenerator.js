@@ -160,6 +160,38 @@ class CycloneDxSbomGenerator {
 
     return this.generateSbom({ name: projectName, version: "1.0.0" }, deps);
   }
+
+  /**
+   * Generates CycloneDX SBOM entries from a Maven pom.xml file.
+   */
+  generateFromPomXml(projectName = path.basename(this.projectDir)) {
+    const pomPath = path.join(this.projectDir, "pom.xml");
+    if (!fs.existsSync(pomPath)) {
+      throw new Error(`pom.xml not found in ${this.projectDir}`);
+    }
+
+    const xml = fs.readFileSync(pomPath, "utf-8");
+    const deps = [];
+    const depBlockRe = /<dependency>\s*([\s\S]*?)<\/dependency>/gi;
+    let m;
+    while ((m = depBlockRe.exec(xml)) !== null) {
+      const block = m[1];
+      const groupId = block.match(/<groupId>\s*([^<\s]+)\s*<\/groupId>/i)?.[1];
+      const artifactId = block.match(/<artifactId>\s*([^<\s]+)\s*<\/artifactId>/i)?.[1];
+      const version = block.match(/<version>\s*([^<\s]+)\s*<\/version>/i)?.[1] || "managed";
+      const scope = block.match(/<scope>\s*([^<\s]+)\s*<\/scope>/i)?.[1] || "";
+      if (groupId && artifactId) {
+        deps.push({
+          name: `${groupId}:${artifactId}`,
+          version,
+          purl: `pkg:maven/${encodeURIComponent(groupId)}/${encodeURIComponent(artifactId)}@${encodeURIComponent(version)}`,
+          dev: scope === "test"
+        });
+      }
+    }
+
+    return this.generateSbom({ name: projectName, version: "1.0.0" }, deps);
+  }
 }
 
 module.exports = {
