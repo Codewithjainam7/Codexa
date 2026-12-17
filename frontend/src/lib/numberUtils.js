@@ -12,3 +12,8 @@ export function formatCompactNumber(num) {
 export function clamp(val, min, max) {
   return Math.min(Math.max(val, min), max);
 }
+
+export function safePercentage(part, total) {
+  if (!total || total <= 0) return 0;
+  return clamp(Math.round((Number(part || 0) / Number(total)) * 100), 0, 100);
+}
