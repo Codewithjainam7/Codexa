@@ -3,12 +3,17 @@
  */
 export function debounce(func, wait = 250) {
   let timeout;
-  return function executedFunction(...args) {
+  const executedFunction = function (...args) {
     const later = () => {
-      clearTimeout(timeout);
+      timeout = undefined;
       func(...args);
     };
     clearTimeout(timeout);
     timeout = setTimeout(later, wait);
   };
+  executedFunction.cancel = () => {
+    clearTimeout(timeout);
+    timeout = undefined;
+  };
+  return executedFunction;
 }
