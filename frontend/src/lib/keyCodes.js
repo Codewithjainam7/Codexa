@@ -18,3 +18,11 @@ export function isInteractiveElement(target) {
   const tag = target.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
+
+export function isEscapeKey(event) {
+  return event?.key === KEY_CODES.ESCAPE;
+}
+
+export function isEnterKey(event) {
+  return event?.key === KEY_CODES.ENTER;
+}
