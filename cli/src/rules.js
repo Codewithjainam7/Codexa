@@ -1398,6 +1398,91 @@ const RULES = [
       }
       return null;
     }
+  },
+  {
+    id: "CR-K8S-006",
+    title: "Kubernetes ServiceAccount Token Automount Enabled",
+    category: "SECURITY",
+    severity: "MEDIUM",
+    cwe: "CWE-269",
+    fileExtensions: [".yml", ".yaml"],
+    check: (line) => {
+      if (/^\s*automountServiceAccountToken\s*:\s*true\b/i.test(line)) {
+        return {
+          description: "Kubernetes Pod/ServiceAccount enables automountServiceAccountToken: true, exposing API tokens inside pods.",
+          remediation: "Set automountServiceAccountToken: false unless the container calls the Kubernetes API."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-TF-002",
+    title: "Terraform Unencrypted Block Storage Volume",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-311",
+    fileExtensions: [".tf", ".tf.json"],
+    check: (line) => {
+      if (/^\s*encrypted\s*=\s*false\b/i.test(line)) {
+        return {
+          description: "Terraform EBS/disk resource disables encryption-at-rest (encrypted = false).",
+          remediation: "Set encrypted = true and configure a KMS key."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-JAVA-001",
+    title: "Insecure Temporary File Creation via File.createTempFile",
+    category: "SECURITY",
+    severity: "MEDIUM",
+    cwe: "CWE-377",
+    fileExtensions: [".java"],
+    check: (line) => {
+      if (/\bFile\.createTempFile\s*\(/.test(line)) {
+        return {
+          description: "File.createTempFile() uses permissive default directory permissions in shared temp folders.",
+          remediation: "Use java.nio.file.Files.createTempFile(...) for owner-only 0600 permissions."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-JS-001",
+    title: "Unsafe DOM HTML Injection (innerHTML / dangerouslySetInnerHTML)",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-79",
+    fileExtensions: [".js", ".jsx", ".ts", ".tsx"],
+    check: (line) => {
+      if (/(?:dangerouslySetInnerHTML\s*=\s*\{\{\s*__html\s*:|\.innerHTML\s*=)/.test(line) && !line.includes("DOMPurify.sanitize")) {
+        return {
+          description: "Raw HTML inserted via innerHTML or dangerouslySetInnerHTML without DOMPurify sanitization.",
+          remediation: "Sanitize HTML strings with DOMPurify.sanitize(...) or render plain React text nodes."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-PY-002",
+    title: "Python Subprocess Invocation with shell=True / os.system",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-78",
+    fileExtensions: [".py"],
+    check: (line) => {
+      if (/(?:subprocess\.(?:run|Popen|call|check_output|check_call)\s*\([^)]*shell\s*=\s*True|\bos\.system\s*\()/.test(line)) {
+        return {
+          description: "Python executes an OS shell via subprocess(..., shell=True) or os.system().",
+          remediation: "Use subprocess.run([...], shell=False) with an explicit argument list."
+        };
+      }
+      return null;
+    }
   }
 ];
 
