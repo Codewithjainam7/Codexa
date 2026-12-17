@@ -4,6 +4,12 @@ All notable changes to the Codexa Code Security & Production Readiness Platform 
 
 ---
 
+## [3.6.4] - 2026-12-17
+### Maven SBOM Extraction, DOM XSS AST & Polyglot Security Rules
+- **New Security Rules**: Added `CR-K8S-006` (`automountServiceAccountToken`), `CR-TF-002` (`encrypted = false`), `CR-JAVA-001` (`File.createTempFile`), `CR-JS-001` (`innerHTML` / `dangerouslySetInnerHTML`), and `CR-PY-002` (`subprocess(..., shell=True)` / `os.system`).
+- **CLI & SBOM Upgrades**: Added `generateFromPomXml()` CycloneDX extraction, `pom.xml` fallback in `codexa sbom`, multi-line `dangerouslySetInnerHTML` checks in `jsAstAnalyzer.js`, and autofixers for `CR-TF-002` and `CR-K8S-006`.
+- **Backend & Frontend Hardening**: Added JWT structural validation in `TokenValidator`, UUID exemption in `EntropyCalculator`, whitespace trimming in `CsvFormulaSanitizer`, plus `downloadJson`, `safeStorage.getJson/setJson`, `debounce.cancel()`, and `FileTreeExplorer` Escape/clear controls.
+
 ## [3.6.3] - 2026-12-13
 ### Operational Probes, Multi-Line Template CMDi & Utility Hardening
 - **New Security & Operational Rules**: Added `CR-DOCKER-001` (missing `HEALTHCHECK`), `CR-GHA-003` (`permissions: write-all`), `CR-SQL-002` (`JdbcTemplate` SQL concatenation), `CR-CRYPTO-003` (JWT missing expiration), and `CR-K8S-005` (missing K8s `resources.limits`).
