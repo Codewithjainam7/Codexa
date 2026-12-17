@@ -149,6 +149,27 @@ function analyzeJsTsStructure(rawCode, relPath) {
     }
   }
 
+  // 4. Multi-line dangerouslySetInnerHTML without DOMPurify.sanitize
+  const innerHtmlSink = /dangerouslySetInnerHTML\s*=\s*\{\{([\s\S]*?)\}\}/g;
+  while ((m = innerHtmlSink.exec(clean)) !== null) {
+    const inner = m[1];
+    if (inner.includes("__html") && !inner.includes("DOMPurify.sanitize")) {
+      const line = lineNumberAt(clean, m.index);
+      findings.push({
+        ruleId: "CR-JS-001",
+        title: "Unsafe DOM HTML Injection (dangerouslySetInnerHTML)",
+        category: "SECURITY",
+        severity: "HIGH",
+        cwe: "CWE-79",
+        file: relPath,
+        line,
+        snippet: (lines[line - 1] || "").trim().slice(0, 120),
+        description: "Multi-line React dangerouslySetInnerHTML block omits DOMPurify.sanitize() verification.",
+        remediation: "Wrap HTML payload in DOMPurify.sanitize(...) or render declarative JSX."
+      });
+    }
+  }
+
   return findings;
 }
 
