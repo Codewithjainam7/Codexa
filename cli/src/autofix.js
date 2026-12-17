@@ -61,6 +61,16 @@ function applyAutofix(filePath, finding) {
     modified = true;
   }
 
+  // 8. Terraform unencrypted EBS & Kubernetes automount token
+  if (finding.ruleId === "CR-TF-002" && /\bencrypted\s*=\s*false\b/i.test(line)) {
+    line = line.replace(/=\s*false\b/i, "= true");
+    modified = true;
+  }
+  if (finding.ruleId === "CR-K8S-006" && /\bautomountServiceAccountToken\s*:\s*true\b/i.test(line)) {
+    line = line.replace(/:\s*true\b/i, ": false");
+    modified = true;
+  }
+
   if (modified) {
     lines[targetIndex] = line;
     fs.writeFileSync(filePath, lines.join("\n"), "utf8");
