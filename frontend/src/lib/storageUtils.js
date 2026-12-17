@@ -30,5 +30,21 @@ export const safeStorage = {
       }
     } catch (_) {}
     memoryStore.delete(key);
+  },
+
+  getJson(key, fallback = null) {
+    const raw = this.getItem(key);
+    if (!raw) return fallback;
+    try {
+      return JSON.parse(raw);
+    } catch (_) {
+      return fallback;
+    }
+  },
+
+  setJson(key, value) {
+    try {
+      this.setItem(key, JSON.stringify(value));
+    } catch (_) {}
   }
 };
