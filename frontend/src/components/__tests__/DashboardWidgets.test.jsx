@@ -13,6 +13,11 @@ import { isValidZipFile, normalizeGitHubRepoUrl } from '../../lib/validators';
 import { truncateMiddle } from '../../lib/stringUtils';
 import { formatPercentage } from '../../lib/formatters';
 import { matchFindingFields } from '../../lib/searchMatcher';
+import { formatRelativeTime } from '../../lib/dateUtils';
+import { safePercentage } from '../../lib/numberUtils';
+import { safeStorage } from '../../lib/storageUtils';
+import { debounce } from '../../lib/debounce';
+import { isEscapeKey, isEnterKey } from '../../lib/keyCodes';
 
 describe('Dashboard Visual Components', () => {
   it('AttackSurfaceMap toggles Crit/High Only filter accurately', () => {
@@ -91,5 +96,14 @@ describe('Dashboard Visual Components', () => {
     expect(truncateMiddle('backend/src/main/java/com/codexa/rules/SqlInjectionRule.java', 30)).toContain('...');
     expect(formatPercentage(3, 4)).toBe('75%');
     expect(matchFindingFields({ ruleId: 'CR-SQL-001', title: 'SQL Injection', filePath: 'UserRepo.java' }, 'sql userrepo')).toBe(true);
+    expect(formatRelativeTime('not-a-date')).toBe('Just now');
+    expect(safePercentage(15, 20)).toBe(75);
+    safeStorage.setJson('codexa_test_key', { ok: true });
+    expect(safeStorage.getJson('codexa_test_key')).toEqual({ ok: true });
+    const fn = debounce(() => {}, 50);
+    expect(typeof fn.cancel).toBe('function');
+    fn.cancel();
+    expect(isEscapeKey({ key: 'Escape' })).toBe(true);
+    expect(isEnterKey({ key: 'Enter' })).toBe(true);
   });
 });
