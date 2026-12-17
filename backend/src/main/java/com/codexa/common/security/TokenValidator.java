@@ -18,4 +18,12 @@ public final class TokenValidator {
         byte[] b = actual.getBytes(StandardCharsets.UTF_8);
         return MessageDigest.isEqual(a, b);
     }
+
+    public static boolean isStructurallyValidJwt(String token) {
+        if (token == null || token.isBlank()) {
+            return false;
+        }
+        String[] parts = token.trim().split("\\.");
+        return parts.length == 3 && !parts[0].isEmpty() && !parts[1].isEmpty();
+    }
 }
