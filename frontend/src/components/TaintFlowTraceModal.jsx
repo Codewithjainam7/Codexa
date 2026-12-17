@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, ArrowDown, ShieldAlert, CheckCircle2, AlertTriangle, Copy, Check, Terminal, ExternalLink } from 'lucide-react';
+import { copyToClipboard } from '../lib/clipboard';
 
 export default function TaintFlowTraceModal({ isOpen, onClose, finding }) {
   const [copied, setCopied] = useState(false);
@@ -59,13 +60,16 @@ export default function TaintFlowTraceModal({ isOpen, onClose, finding }) {
   const traceSteps = finding.taintTrace || defaultTrace;
 
   const copyTraceJson = () => {
-    navigator.clipboard.writeText(JSON.stringify(traceSteps, null, 2));
+    copyToClipboard(JSON.stringify(traceSteps, null, 2));
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Taint Propagation Trace Visualizer"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
