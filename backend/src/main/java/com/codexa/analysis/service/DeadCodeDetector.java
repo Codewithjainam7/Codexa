@@ -73,7 +73,10 @@ public class DeadCodeDetector implements AnalysisRule {
 
             // 1. Check for uncalled private methods
             cls.getMethods().forEach(m -> {
-                if (m.isPrivate() && !calledMethods.contains(m.getNameAsString()) && !m.isAnnotationPresent("PostConstruct")) {
+                if (m.isPrivate() && !calledMethods.contains(m.getNameAsString())
+                        && !m.isAnnotationPresent("PostConstruct")
+                        && !m.isAnnotationPresent("Scheduled")
+                        && !m.isAnnotationPresent("EventListener")) {
                     int line = m.getRange().map(r -> r.begin.line).orElse(1);
                     findings.add(RuleFinding.builder()
                             .ruleId(getRuleId())
