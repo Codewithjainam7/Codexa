@@ -9,6 +9,7 @@ const { scanFile } = require("./scanner");
 class WorkerPoolScanner {
   constructor(concurrency = os.cpus().length || 4, options = {}) {
     this.concurrency = Math.max(1, concurrency);
+    this.rootDir = options.rootDir || null;
     this.ignoredPatterns = options.ignoredPatterns || [
       "node_modules", ".git", "target", "dist", "build", ".next", ".idea", ".vscode"
     ];
@@ -37,15 +38,23 @@ class WorkerPoolScanner {
     const queue = [...activeFiles];
     const total = activeFiles.length;
 
+    const seen = new Set();
+
     const worker = async () => {
       while (queue.length > 0) {
         const file = queue.shift();
         if (!file) break;
 
         try {
-          const res = scanFile(file, path.dirname(file));
+          const res = scanFile(file, this.rootDir || path.dirname(file));
           if (res && res.findings) {
-            findings.push(...res.findings);
+            for (const f of res.findings) {
+              const key = `${f.file}:${f.line}:${f.ruleId}`;
+              if (!seen.has(key)) {
+                seen.add(key);
+                findings.push(f);
+              }
+            }
             linesScanned += res.lineCount || 0;
           }
         } catch {
