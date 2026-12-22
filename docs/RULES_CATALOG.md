@@ -210,4 +210,16 @@
 | [`CR-JS-001`](rules/CR-JS-001.md) | Unsafe DOM HTML Injection (innerHTML / dangerouslySetInnerHTML) | HIGH | SECURITY | CWE-79 | Detects raw `.innerHTML =` or `dangerouslySetInnerHTML` without `DOMPurify.sanitize()`. |
 | [`CR-PY-002`](rules/CR-PY-002.md) | Python Subprocess Invocation with shell=True / os.system | HIGH | SECURITY | CWE-78 | Flags `subprocess.*(..., shell=True)` and `os.system()` calls exposing shell injection. |
 
+---
+
+## 16. Redirects, Reflection, Cookie Flags, Terraform Ingress & GraphQL Batching (v3.6.5)
+
+| Rule ID | Title | Severity | Category | CWE ID | Detection Target & Logic |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [`CR-REDIRECT-001`](rules/CR-REDIRECT-001.md) | Unvalidated Open Redirect in HTTP Response | HIGH | SECURITY | CWE-601 | Flags `sendRedirect(...)` or dynamic `redirect:` views built from untrusted request parameters. |
+| [`CR-REFLECT-001`](rules/CR-REFLECT-001.md) | Unsafe Dynamic Reflection / Class Loading | HIGH | SECURITY | CWE-470 | Detects `Class.forName(...)` or `loadClass(...)` with tainted or concatenated class names. |
+| [`CR-COOKIE-001`](rules/CR-COOKIE-001.md) | Cookie Missing HttpOnly or Secure Flag | MEDIUM | SECURITY | CWE-614 | Flags `setHttpOnly(false)` and `setSecure(false)` exposing session cookies to XSS or cleartext transport. |
+| [`CR-TF-003`](rules/CR-TF-003.md) | Terraform Public Ingress on Sensitive Port | HIGH | SECURITY | CWE-284 | Detects Terraform security group rules exposing SSH/RDP/DB ports (`22`, `3389`, `5432`, `3306`) to `0.0.0.0/0`. |
+| [`CR-GRAPHQL-002`](rules/CR-GRAPHQL-002.md) | GraphQL Query Batching Enabled Without Rate Limits | MEDIUM | SECURITY | CWE-770 | Flags GraphQL server configs enabling `allowBatchedHttpRequests: true` without batch-size limits. |
+
 
