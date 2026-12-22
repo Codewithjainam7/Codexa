@@ -27,12 +27,24 @@
 
     const auditBtn = document.createElement('button');
     auditBtn.type = 'button';
-    auditBtn.innerHTML = `
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px; vertical-align: -2px;">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-      </svg>
-      <span>Codexa Audit</span>
-    `;
+    const svgNs = 'http://www.w3.org/2000/svg';
+    const iconSvg = document.createElementNS(svgNs, 'svg');
+    iconSvg.setAttribute('width', '14');
+    iconSvg.setAttribute('height', '14');
+    iconSvg.setAttribute('viewBox', '0 0 24 24');
+    iconSvg.setAttribute('fill', 'none');
+    iconSvg.setAttribute('stroke', 'currentColor');
+    iconSvg.setAttribute('stroke-width', '2');
+    iconSvg.setAttribute('stroke-linecap', 'round');
+    iconSvg.setAttribute('stroke-linejoin', 'round');
+    iconSvg.style.cssText = 'margin-right: 4px; vertical-align: -2px;';
+    const shieldPath = document.createElementNS(svgNs, 'path');
+    shieldPath.setAttribute('d', 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z');
+    iconSvg.appendChild(shieldPath);
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = 'Codexa Audit';
+    auditBtn.appendChild(iconSvg);
+    auditBtn.appendChild(labelSpan);
     auditBtn.style.cssText = `
       background: #0f172a;
       color: #38bdf8;
