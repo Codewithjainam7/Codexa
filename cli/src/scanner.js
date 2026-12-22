@@ -310,10 +310,10 @@ function scanFile(filePath, rootDir = process.cwd(), options = {}) {
     }
   }
 
-  // 2. Two-Line SQL Variable Taint Propagation Check (var query = "SELECT..." + x; executeQuery(query))
+  // 2. Two-Line SQL Variable Taint Propagation Check (Java, JS/TS, Python f-string/format, Go fmt.Sprintf)
   const taintedSqlVars = new Set();
-  const sqlVarAssignRegex = /(?:String|const|let|var)?\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(?:["'`](?:SELECT|INSERT|UPDATE|DELETE)\b[^"'`]*["'`]\s*\+|`(?:SELECT|INSERT|UPDATE|DELETE)\b[^`]*\$\{)/i;
-  const sqlSinkVarRegex = /(?:executeQuery|executeUpdate|createNativeQuery|cursor\.execute|db\.query|pool\.query)\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:,|\))/;
+  const sqlVarAssignRegex = /(?:String|const|let|var)?\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*:?=\s*(?:f?["'`](?:SELECT|INSERT|UPDATE|DELETE)\b[^"'`]*["'`]\s*(?:\+|%\s*[a-zA-Z_(]|\.format\()|f["'`](?:SELECT|INSERT|UPDATE|DELETE)\b[^"'`]*\{[^}]+\}|`(?:SELECT|INSERT|UPDATE|DELETE)\b[^`]*\$\{|fmt\.Sprintf\s*\(\s*["'`](?:SELECT|INSERT|UPDATE|DELETE)\b)/i;
+  const sqlSinkVarRegex = /(?:executeQuery|executeUpdate|createNativeQuery|cursor\.execute|db\.query|db\.Query|db\.Exec|pool\.query)\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:,|\))/;
 
   for (let i = 0; i < codeLines.length; i++) {
     const cl = codeLines[i];
