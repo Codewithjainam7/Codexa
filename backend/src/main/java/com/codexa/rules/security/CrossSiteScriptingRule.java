@@ -66,6 +66,15 @@ public class CrossSiteScriptingRule implements AnalysisRule {
         cu.findAll(MethodCallExpr.class).forEach(call -> {
             String methodName = call.getNameAsString();
             if (WRITE_METHODS.contains(methodName) && call.getScope().isPresent()) {
+                String argsStr = call.getArguments().toString();
+                if (call.getArguments().isEmpty()
+                        || argsStr.contains("htmlEscape")
+                        || argsStr.contains("escapeHtml")
+                        || argsStr.contains("ESAPI.encoder")
+                        || argsStr.contains("Encode.forHtml")
+                        || call.getArguments().stream().allMatch(com.github.javaparser.ast.expr.Expression::isStringLiteralExpr)) {
+                    return;
+                }
                 String scopeStr = call.getScope().get().toString();
                 if (scopeStr.contains("getWriter") || scopeStr.contains("response") || scopeStr.contains("out")) {
                     int startLine = call.getRange().map(r -> r.begin.line).orElse(1);
