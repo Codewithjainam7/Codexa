@@ -89,13 +89,15 @@ const RULES = [
       const patterns = [
         /Runtime\.getRuntime\(\)\.exec\s*\(/,
         /new\s+ProcessBuilder\s*\([^)]*\+/,
-        /child_process\.(?:exec|execSync)\s*\(/,
+        /(?:child_process\.)?(?:exec|execSync)\s*\(/,
+        /exec\.Command\s*\(\s*["'](?:sh|bash|cmd)["']\s*,\s*["']-c["']/i,
         /os\.system\s*\(/,
         /subprocess\.(?:call|Popen|run)\s*\([^)]*shell\s*=\s*True/
       ];
 
       for (const p of patterns) {
         if (p.test(line)) {
+          if (/execFile|spawnSync|shell\s*=\s*False/i.test(line)) continue;
           // For exec/execSync/os.system/Runtime.exec, suppress pure static string constants e.g. execSync("git status")
           if (/shell\s*=\s*True/.test(line) || /\+/.test(line) || dynamicArg.test(line.replace(/^[^(]*\(/, "("))) {
             return {
