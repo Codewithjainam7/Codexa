@@ -2,6 +2,7 @@ package com.codexa.analysis.service;
 
 import com.github.javaparser.ast.Node;
 import com.github.javaparser.ast.body.MethodDeclaration;
+import com.github.javaparser.ast.expr.BinaryExpr;
 import com.github.javaparser.ast.expr.ConditionalExpr;
 import com.github.javaparser.ast.stmt.*;
 import org.springframework.stereotype.Service;
@@ -47,6 +48,9 @@ public class CognitiveComplexityCalculator {
             } else if (child instanceof ConditionalExpr) {
                 complexity += 1 + nestingLevel;
                 complexity += evaluateBlock(child, nestingLevel + 1);
+            } else if (child instanceof BinaryExpr bin && (bin.getOperator() == BinaryExpr.Operator.AND || bin.getOperator() == BinaryExpr.Operator.OR)) {
+                complexity += 1;
+                complexity += evaluateBlock(child, nestingLevel);
             } else {
                 complexity += evaluateBlock(child, nestingLevel);
             }
