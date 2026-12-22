@@ -70,6 +70,14 @@ function applyAutofix(filePath, finding) {
     line = line.replace(/:\s*true\b/i, ": false");
     modified = true;
   }
+  if (finding.ruleId === "CR-COOKIE-001" && /\bset(?:HttpOnly|Secure)\s*\(\s*false\s*\)/i.test(line)) {
+    line = line.replace(/\b(set(?:HttpOnly|Secure)\s*\(\s*)false(\s*\))/gi, "$1true$2");
+    modified = true;
+  }
+  if (finding.ruleId === "CR-JS-001" && /\.innerHTML\s*=/.test(line)) {
+    line = line.replace(/\.innerHTML(\s*=)/, ".textContent$1");
+    modified = true;
+  }
 
   if (modified) {
     lines[targetIndex] = line;
