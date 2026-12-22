@@ -61,9 +61,13 @@ export function ExpandableFindingCards({ findings = [], getSeverityBadge }) {
   return (
     <div className="space-y-4">
       {findings.length > 1 && (
-        <div className="flex justify-end pb-1">
+        <div className="flex items-center justify-between pb-1">
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Showing {findings.length} findings ({expandedIds.size} expanded)
+          </span>
           <button
             onClick={toggleAll}
+            aria-label={expandedIds.size === findings.length ? "Collapse all findings" : "Expand all findings"}
             className="text-xs font-semibold text-slate-700 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-300 flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors cursor-pointer"
           >
             {expandedIds.size === findings.length ? (
