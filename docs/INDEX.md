@@ -66,6 +66,11 @@ Welcome to the definitive documentation portal for **Codexa: Deterministic AST C
 * [CR-JAVA-001: Insecure Temporary File Creation via File.createTempFile](rules/CR-JAVA-001.md)
 * [CR-JS-001: Unsafe DOM HTML Injection (innerHTML / dangerouslySetInnerHTML)](rules/CR-JS-001.md)
 * [CR-PY-002: Python Subprocess Invocation with shell=True / os.system](rules/CR-PY-002.md)
+* [CR-REDIRECT-001: Unvalidated Open Redirect in HTTP Response](rules/CR-REDIRECT-001.md)
+* [CR-REFLECT-001: Unsafe Dynamic Reflection / Class Loading](rules/CR-REFLECT-001.md)
+* [CR-COOKIE-001: Cookie Missing HttpOnly or Secure Flag](rules/CR-COOKIE-001.md)
+* [CR-TF-003: Terraform Public Ingress on Sensitive Port](rules/CR-TF-003.md)
+* [CR-GRAPHQL-002: GraphQL Query Batching Enabled Without Rate Limits](rules/CR-GRAPHQL-002.md)
 
 ### Advanced Web, Application Protocols & CI/CD
 * [CR-HTTP-001: HTTP Request Smuggling & Hop-by-Hop Header Injection](rules/CR-HTTP-001.md)
@@ -150,6 +155,7 @@ Welcome to the definitive documentation portal for **Codexa: Deterministic AST C
 * [Spring Boot 3 Bean Lifecycle & Dependency Injection](architecture/dependency-injection-framework.md)
 * [Multi-Stage Ingestion & Analysis Orchestrator](architecture/pipeline-orchestrator.md)
 * [Interprocedural Taint Flow Analysis Engine](architecture/taint-analysis-engine.md)
+* [JS/TS Structural Analyzer & Intra-Function Variable Taint](architecture/js-ts-structural-analyzer.md)
 * [SBOM & CVE Dependency Scanner](architecture/sbom-cve-scanner.md)
 
 ---
