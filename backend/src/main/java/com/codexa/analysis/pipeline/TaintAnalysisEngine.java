@@ -33,9 +33,13 @@ public class TaintAnalysisEngine {
             "executeQuery", "SQL_INJECTION",
             "executeUpdate", "SQL_INJECTION",
             "createNativeQuery", "SQL_INJECTION",
+            "queryForList", "SQL_INJECTION",
+            "queryForObject", "SQL_INJECTION",
             "exec", "COMMAND_INJECTION",
             "start", "COMMAND_INJECTION",
-            "readObject", "DESERIALIZATION"
+            "readObject", "DESERIALIZATION",
+            "sendRedirect", "OPEN_REDIRECT",
+            "forName", "UNSAFE_REFLECTION"
     );
 
     private final TaintSanitizerRecognizer sanitizerRecognizer;
