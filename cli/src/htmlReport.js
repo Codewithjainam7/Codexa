@@ -44,6 +44,9 @@ function generateHtmlReport(scanResult) {
     .badge.high { background: #f97316; color: #fff; }
     .badge.medium { background: #eab308; color: #000; }
     .badge.low, .badge.info { background: #38bdf8; color: #0f172a; }
+    .filter-bar { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1.5rem; }
+    .filter-btn { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 0.45rem 0.9rem; border-radius: 999px; cursor: pointer; font-size: 0.8rem; font-weight: 600; }
+    .filter-btn.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
   </style>
 </head>
 <body>
@@ -57,6 +60,13 @@ function generateHtmlReport(scanResult) {
         <div>Readiness Score: <span class="score-val">${score}</span>/100 (${grade})</div>
         <small>Critical: ${critical} | High: ${high} | Medium: ${medium} | Low: ${low}</small>
       </div>
+    </div>
+    <div class="filter-bar" role="toolbar" aria-label="Filter findings by severity">
+      <button type="button" class="filter-btn active" data-severity="all">All (${findings.length})</button>
+      <button type="button" class="filter-btn" data-severity="critical">Critical (${critical})</button>
+      <button type="button" class="filter-btn" data-severity="high">High (${high})</button>
+      <button type="button" class="filter-btn" data-severity="medium">Medium (${medium})</button>
+      <button type="button" class="filter-btn" data-severity="low">Low (${low})</button>
     </div>
     <table>
       <thead>
@@ -74,6 +84,22 @@ function generateHtmlReport(scanResult) {
       </tbody>
     </table>
   </div>
+  <script>
+    (function () {
+      const buttons = document.querySelectorAll(".filter-btn");
+      const rows = document.querySelectorAll("tbody tr[class^='severity-']");
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          buttons.forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          const targetSev = btn.getAttribute("data-severity");
+          rows.forEach(function (row) {
+            row.style.display = (targetSev === "all" || row.classList.contains("severity-" + targetSev)) ? "" : "none";
+          });
+        });
+      });
+    })();
+  </script>
 </body>
 </html>`;
 }
