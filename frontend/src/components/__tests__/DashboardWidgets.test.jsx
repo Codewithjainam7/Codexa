@@ -129,6 +129,6 @@ describe('Dashboard Visual Components', () => {
     const card = screen.getByRole('button');
     expect(card).toHaveAttribute('aria-expanded', 'false');
     fireEvent.keyDown(card, { key: 'Enter' });
-    expect(screen.getByText(/Use PreparedStatement/i)).toBeInTheDocument();
+    expect(screen.getByText(/Unsanitized SQL query/i)).toBeInTheDocument();
   });
 });

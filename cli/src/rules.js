@@ -85,11 +85,11 @@ const RULES = [
     fileExtensions: [".java", ".py", ".js", ".ts", ".go"],
     check: (line, lineNum) => {
       // Static literal commands like execSync("git status") or Runtime.getRuntime().exec("ls") are low-risk unless dynamic input is interpolated
-      const dynamicArg = /(?:\+|`\s*[^`]*\$\{|\(\s*[a-zA-Z_$][\w.]*\s*(?:,|\))|f["'][^"']*\{|%\s*(?:\(|[a-zA-Z_]))/;
+      const dynamicArg = /(?:\+|`\s*[^`]*\$\{|(?:\(|,)\s*[a-zA-Z_$][\w.]*\s*(?:,|\))|f["'][^"']*\{|%\s*(?:\(|[a-zA-Z_]))/;
       const patterns = [
         /Runtime\.getRuntime\(\)\.exec\s*\(/,
         /new\s+ProcessBuilder\s*\([^)]*\+/,
-        /(?:child_process\.)?(?:exec|execSync)\s*\(/,
+        /(?<![.\w$])(?:child_process\.)?(?:exec|execSync)\s*\(/,
         /exec\.Command\s*\(\s*["'](?:sh|bash|cmd)["']\s*,\s*["']-c["']/i,
         /os\.system\s*\(/,
         /subprocess\.(?:call|Popen|run)\s*\([^)]*shell\s*=\s*True/

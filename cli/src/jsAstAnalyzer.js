@@ -170,7 +170,7 @@ function analyzeJsTsStructure(rawCode, relPath) {
     }
   }
 
-  // 5. Intra-function multi-line template variable taint flow (const sql = `SELECT...${x}`; db.query(sql))
+  // 5. Intra-function multi-line template variable taint flow
   const taintedSqlTemplates = new Set();
   const taintedCmdTemplates = new Set();
   const assignTemplateRe = /\b(?:const|let|var)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*`([^`]*)`/g;

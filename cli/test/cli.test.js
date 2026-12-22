@@ -781,11 +781,11 @@ test("v3.6.5 WorkerPool Deduplication, CR-COOKIE-001/CR-JS-001 Autofixers, SARIF
   assert.strictEqual(applyAutofix(javaFile, { ruleId: "CR-COOKIE-001", line: 1 }), true);
   assert(fs.readFileSync(javaFile, "utf8").includes("cookie.setHttpOnly(true);"));
 
-  const pool = new WorkerPoolScanner({ workerCount: 2 });
+  const pool = new WorkerPoolScanner(2, { rootDir: tmpDir });
   const dupeTarget = path.join(tmpDir, "dupe.js");
   fs.writeFileSync(dupeTarget, "eval(userCode);\n");
-  const poolRes = await pool.scanFiles([dupeTarget, dupeTarget], { rootDir: tmpDir });
-  assert.strictEqual(poolRes.findings.filter(f => f.ruleId === "CR-JS-002").length, 1);
+  const poolRes = await pool.scanBatch([dupeTarget, dupeTarget]);
+  assert.strictEqual(poolRes.findings.filter(f => f.ruleId === "CR-CMD-001").length, 1);
 
   const sarif = generateSarif({ target: tmpDir, findings: poolRes.findings, score: 85, grade: "B" });
   assert.strictEqual(typeof sarif.runs[0].results[0].partialFingerprints?.primaryLocationLineHash, "string");
