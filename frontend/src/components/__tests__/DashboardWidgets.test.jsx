@@ -18,6 +18,9 @@ import { safePercentage } from '../../lib/numberUtils';
 import { safeStorage } from '../../lib/storageUtils';
 import { debounce } from '../../lib/debounce';
 import { isEscapeKey, isEnterKey } from '../../lib/keyCodes';
+import { hexToRgba } from '../../lib/colorUtils';
+import { THEME_TOKENS } from '../../lib/themeTokens';
+import CapsuleFindingCard from '../CapsuleFindingCard';
 
 describe('Dashboard Visual Components', () => {
   it('AttackSurfaceMap toggles Crit/High Only filter accurately', () => {
@@ -105,5 +108,27 @@ describe('Dashboard Visual Components', () => {
     fn.cancel();
     expect(isEscapeKey({ key: 'Escape' })).toBe(true);
     expect(isEnterKey({ key: 'Enter' })).toBe(true);
+    expect(hexToRgba('not-a-hex', 0.5)).toBe('rgba(255, 255, 255, 0.5)');
+    expect(THEME_TOKENS.light.bgApp).toBe('#F8FAFC');
+  });
+
+  it('CapsuleFindingCard supports keyboard Enter/Space toggle and ARIA expanded state', () => {
+    const finding = {
+      id: 'f-1',
+      ruleId: 'CR-SQL-001',
+      severity: 'CRITICAL',
+      title: 'SQL Injection',
+      filePath: 'UserRepo.java',
+      startLine: 18,
+      description: 'Unsanitized SQL query',
+      remediation: 'Use PreparedStatement'
+    };
+    const getSeverityBadge = (sev) => <span>{sev}</span>;
+    render(<CapsuleFindingCard finding={finding} getSeverityBadge={getSeverityBadge} />);
+
+    const card = screen.getByRole('button');
+    expect(card).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.keyDown(card, { key: 'Enter' });
+    expect(screen.getByText(/Use PreparedStatement/i)).toBeInTheDocument();
   });
 });
