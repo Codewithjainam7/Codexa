@@ -55,6 +55,15 @@ export default function CapsuleFindingCard({ finding, defaultExpanded = false, g
       {!isOpen && (
         <div 
           onClick={handleToggle}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              handleToggle();
+            }
+          }}
+          role="button"
+          tabIndex={0}
+          aria-expanded={isOpen}
           className={`group flex items-center justify-between px-4 sm:px-5 py-3 rounded-2xl sm:rounded-full bg-[var(--bg-card)] hover:bg-[var(--bg-recessed)] border ${getSeverityBorder(f.severity)} shadow-md cursor-pointer transition-all duration-300 transform hover:scale-[1.01] active:scale-[0.99] select-none`}
         >
           <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 pr-3">
