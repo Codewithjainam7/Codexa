@@ -25,6 +25,8 @@ public final class HtmlReportThemeBuilder {
             .badge { display: inline-block; padding: 4px 10px; border-radius: 9999px; font-weight: 700; font-size: 11px; text-transform: uppercase; }
             .badge-critical { background: rgba(244, 63, 94, 0.15); color: var(--accent-rose); border: 1px solid var(--accent-rose); }
             .badge-high { background: rgba(245, 158, 11, 0.15); color: var(--accent-amber); border: 1px solid var(--accent-amber); }
+            .badge-medium { background: rgba(59, 130, 246, 0.15); color: var(--accent-blue); border: 1px solid var(--accent-blue); }
+            .badge-low { background: rgba(16, 185, 129, 0.15); color: var(--accent-emerald); border: 1px solid var(--accent-emerald); }
             pre { background: #07080A; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 12px; overflow-x: auto; }
         """;
     }
