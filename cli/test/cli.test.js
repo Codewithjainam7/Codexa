@@ -763,3 +763,37 @@ test("Maven pom.xml CycloneDX SBOM & CR-TF-002 / CR-K8S-006 Autofixers", () => {
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test("v3.6.5 WorkerPool Deduplication, CR-COOKIE-001/CR-JS-001 Autofixers, SARIF Fingerprints & HTML Filters", async () => {
+  const { WorkerPoolScanner } = require("../src/workerPool");
+  const { applyAutofix } = require("../src/autofix");
+  const { generateSarif } = require("../src/sarif");
+  const { generateHtmlReport } = require("../src/htmlReport");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-v365-"));
+
+  const jsFile = path.join(tmpDir, "dom.js");
+  fs.writeFileSync(jsFile, "el.innerHTML = userInput;\n");
+  assert.strictEqual(applyAutofix(jsFile, { ruleId: "CR-JS-001", line: 1 }), true);
+  assert(fs.readFileSync(jsFile, "utf8").includes("el.textContent = userInput;"));
+
+  const javaFile = path.join(tmpDir, "CookieCfg.java");
+  fs.writeFileSync(javaFile, "cookie.setHttpOnly(false);\ncookie.setSecure(false);\n");
+  assert.strictEqual(applyAutofix(javaFile, { ruleId: "CR-COOKIE-001", line: 1 }), true);
+  assert(fs.readFileSync(javaFile, "utf8").includes("cookie.setHttpOnly(true);"));
+
+  const pool = new WorkerPoolScanner({ workerCount: 2 });
+  const dupeTarget = path.join(tmpDir, "dupe.js");
+  fs.writeFileSync(dupeTarget, "eval(userCode);\n");
+  const poolRes = await pool.scanFiles([dupeTarget, dupeTarget], { rootDir: tmpDir });
+  assert.strictEqual(poolRes.findings.filter(f => f.ruleId === "CR-JS-002").length, 1);
+
+  const sarif = generateSarif({ target: tmpDir, findings: poolRes.findings, score: 85, grade: "B" });
+  assert.strictEqual(typeof sarif.runs[0].results[0].partialFingerprints?.primaryLocationLineHash, "string");
+  assert.strictEqual(sarif.runs[0].results[0].partialFingerprints.primaryLocationLineHash.length, 16);
+
+  const html = generateHtmlReport({ target: tmpDir, findings: poolRes.findings, score: 85, grade: "B" });
+  assert(html.includes('data-severity="all"'));
+  assert(html.includes('aria-label="Filter findings by severity"'));
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
