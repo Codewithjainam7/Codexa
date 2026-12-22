@@ -4,6 +4,12 @@ All notable changes to the Codexa Code Security & Production Readiness Platform 
 
 ---
 
+## [3.6.5] - 2026-12-22
+### Multi-Language Variable Taint, Precision Sanitizers & 95+ Rules
+- **New Security & IaC Rules**: Added `CR-REDIRECT-001` (Spring open redirect), `CR-REFLECT-001` (unsafe reflection / `Class.forName`), `CR-COOKIE-001` (missing `HttpOnly`/`Secure` cookie flags), `CR-TF-003` (Terraform `0.0.0.0/0` ingress on sensitive ports), and `CR-GRAPHQL-002` (unbounded GraphQL batching).
+- **Engine Precision & Taint Upgrades**: Added intra-function variable taint tracking across JS/TS (`jsAstAnalyzer.js`), Python f-strings/format, and Go `fmt.Sprintf`; expanded `TaintSanitizerRecognizer`, `TaintAnalysisEngine` (`queryForList`, `queryForObject`, `sendRedirect`, `forName`), XSS escaping exemptions, `PathTraversalRule` canonicalization checks, logical operator cognitive complexity, and `@Scheduled`/`@EventListener` dead-code exemptions.
+- **CLI & UI Enhancements**: Added `WorkerPoolScanner` `rootDir` + cross-worker deduplication, `CR-COOKIE-001`/`CR-JS-001` autofixers, SARIF `partialFingerprints`, interactive HTML report severity filters, `CapsuleFindingCard` keyboard accessibility, `THEME_TOKENS.light`, and `hexToRgba` hex validation.
+
 ## [3.6.4] - 2026-12-17
 ### Maven SBOM Extraction, DOM XSS AST & Polyglot Security Rules
 - **New Security Rules**: Added `CR-K8S-006` (`automountServiceAccountToken`), `CR-TF-002` (`encrypted = false`), `CR-JAVA-001` (`File.createTempFile`), `CR-JS-001` (`innerHTML` / `dangerouslySetInnerHTML`), and `CR-PY-002` (`subprocess(..., shell=True)` / `os.system`).
