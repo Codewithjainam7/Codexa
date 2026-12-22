@@ -31,7 +31,10 @@ public class TaintSanitizerRecognizer {
             "matches",
             "EscapeString",
             "quote",
-            "escapeHtml"
+            "escapeHtml",
+            "normalize",
+            "toRealPath",
+            "getName"
     );
 
     private static final Set<String> KNOWN_SANITIZER_CLASSES = Set.of(
@@ -46,7 +49,9 @@ public class TaintSanitizerRecognizer {
             "Double",
             "Float",
             "UUID",
-            "Jsoup"
+            "Jsoup",
+            "FilenameUtils",
+            "UriComponentsBuilder"
     );
 
     private static final Pattern VALIDATION_METHOD_PATTERN = Pattern.compile(
