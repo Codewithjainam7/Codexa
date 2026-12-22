@@ -1485,6 +1485,99 @@ const RULES = [
       }
       return null;
     }
+  },
+  {
+    id: "CR-REDIRECT-001",
+    title: "Unvalidated Open Redirect in Controller or Servlet",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-601",
+    fileExtensions: [".java", ".js", ".ts", ".py"],
+    check: (line, lineNum, ctx) => {
+      const content = ctx?.codeContent || "";
+      if (content.includes("ALLOWED_REDIRECT_HOSTS") || content.includes("isAllowedRedirect")) return null;
+      if (/(?:return\s+["']redirect:["']\s*\+\s*[a-zA-Z_]|sendRedirect\s*\(\s*(?!["'])[^)]+\)|res\.redirect\s*\(\s*(?:req\.|query\.|params\.|body\.|[a-zA-Z_][a-zA-Z0-9_]*\s*\)))/i.test(line)) {
+        return {
+          description: "HTTP redirect target is constructed from dynamic input without host allowlist validation.",
+          remediation: "Validate redirect destinations against relative paths or a strict host allowlist."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-REFLECT-001",
+    title: "Unsafe Dynamic Reflection via Class.forName",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-470",
+    fileExtensions: [".java"],
+    check: (line) => {
+      if (/Class\.forName\s*\(\s*(?!["'])[^)]+\)/.test(line)) {
+        return {
+          description: "Class.forName() accepts a non-literal class name expression, risking arbitrary class loading.",
+          remediation: "Resolve permitted implementations via a static Map<String, Class<?>> allowlist."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-COOKIE-001",
+    title: "Insecure Cookie Configuration (HttpOnly / Secure Disabled)",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-614",
+    fileExtensions: [".java", ".js", ".ts", ".py"],
+    check: (line) => {
+      if (/(?:\.setHttpOnly\s*\(\s*false\s*\)|\.setSecure\s*\(\s*false\s*\)|(?:httpOnly|secure)\s*:\s*false\b)/i.test(line)) {
+        return {
+          description: "Cookie configuration explicitly disables HttpOnly or Secure flags.",
+          remediation: "Set httpOnly: true, secure: true, and sameSite: 'lax' or 'strict'."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-TF-003",
+    title: "Terraform Public 0.0.0.0/0 Ingress on Sensitive Admin or DB Port",
+    category: "SECURITY",
+    severity: "CRITICAL",
+    cwe: "CWE-284",
+    fileExtensions: [".tf"],
+    check: (line, lineNum, ctx) => {
+      if (/\b(?:from_port|to_port)\s*=\s*(?:22|3389|5432|3306|27017|6379)\b/i.test(line)) {
+        const nearby = (ctx?.codeLines || []).slice(Math.max(0, ctx.index - 2), ctx.index + 6).join("\n");
+        if (nearby.includes("0.0.0.0/0") || nearby.includes("::/0")) {
+          return {
+            description: "Security group rule opens sensitive SSH/RDP/Database port to 0.0.0.0/0.",
+            remediation: "Restrict cidr_blocks to private VPC or VPN ranges."
+          };
+        }
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-GRAPHQL-002",
+    title: "GraphQL Unbounded Batching Attack Exposure",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-770",
+    fileExtensions: [".js", ".ts", ".java", ".py"],
+    check: (line, lineNum, ctx) => {
+      if (/(?:allowBatchedHttpRequests|batching)\s*:\s*true\b/i.test(line)) {
+        const content = ctx?.codeContent || "";
+        if (!content.includes("maxBatchSize") && !content.includes("batchLimit")) {
+          return {
+            description: "GraphQL server enables HTTP batching without a maxBatchSize or cost limiter.",
+            remediation: "Disable allowBatchedHttpRequests or configure an explicit maxBatchSize."
+          };
+        }
+      }
+      return null;
+    }
   }
 ];
 
