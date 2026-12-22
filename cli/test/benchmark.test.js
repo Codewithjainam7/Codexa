@@ -123,3 +123,32 @@ test("Structural JS/TS Analyzer & Extended Cloud/Runtime Rules + CLI --rule Filt
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test("v3.6.5 Multi-Language Variable Taint & Extended Rule Coverage", () => {
+  const { analyzeJsTsStructure } = require("../src/jsAstAnalyzer");
+  const { scanProject } = require("../src/scanner");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-v365-bench-"));
+
+  // JS/TS intra-function template variable taint
+  const jsTainted = "function run(id, cmd) {\n  const q = `SELECT * FROM users WHERE id = ${id}`;\n  db.query(q);\n  const c = `sh -c ${cmd}`;\n  exec(c);\n}\n";
+  const jsHits = analyzeJsTsStructure(jsTainted, "service.js");
+  assert(jsHits.some(h => h.ruleId === "CR-SQL-001"), "Expected JS template variable SQLi");
+  assert(jsHits.some(h => h.ruleId === "CR-CMD-001"), "Expected JS template variable exec");
+
+  // Python f-string & Go fmt.Sprintf variable taint + Go sh -c exec + v3.6.5 rules
+  fs.writeFileSync(path.join(tmpDir, "repo.py"), "def find(uid):\n    q = f\"SELECT * FROM users WHERE id = {uid}\"\n    cursor.execute(q)\n");
+  fs.writeFileSync(path.join(tmpDir, "repo.go"), "package main\nfunc q(id string, cmd string) {\n  stmt := fmt.Sprintf(\"SELECT * FROM u WHERE id = %s\", id)\n  db.Query(stmt)\n  exec.Command(\"sh\", \"-c\", cmd)\n}\n");
+  fs.writeFileSync(path.join(tmpDir, "RedirectCtrl.java"), "response.sendRedirect(request.getParameter(\"next\"));\n");
+  fs.writeFileSync(path.join(tmpDir, "ReflectUtil.java"), "Class.forName(request.getParameter(\"cls\"));\n");
+  fs.writeFileSync(path.join(tmpDir, "CookieCfg.java"), "cookie.setHttpOnly(false);\n");
+  fs.writeFileSync(path.join(tmpDir, "ingress.tf"), "ingress {\n  from_port = 22\n  to_port = 22\n  cidr_blocks = [\"0.0.0.0/0\"]\n}\n");
+  fs.writeFileSync(path.join(tmpDir, "gql.js"), "const server = new ApolloServer({ allowBatchedHttpRequests: true });\n");
+
+  const res = scanProject(tmpDir);
+  const ids = new Set(res.findings.map(f => f.ruleId));
+  for (const r of ["CR-SQL-001", "CR-CMD-001", "CR-REDIRECT-001", "CR-REFLECT-001", "CR-COOKIE-001", "CR-TF-003", "CR-GRAPHQL-002"]) {
+    assert(ids.has(r), `Expected ${r}, got: ${[...ids].join(", ")}`);
+  }
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
