@@ -163,7 +163,9 @@ public class PathTraversalRule implements AnalysisRule {
         return node.findAncestor(MethodDeclaration.class)
                 .map(m -> {
                     String code = m.toString();
-                    return (code.contains(".normalize()") || code.contains(".getCanonicalPath()")) && code.contains(".startsWith(");
+                    boolean hasBaseContainment = (code.contains(".normalize()") || code.contains(".getCanonicalPath()") || code.contains(".toRealPath()"))
+                            && code.contains(".startsWith(");
+                    return hasBaseContainment || code.contains("FilenameUtils.getName(");
                 })
                 .orElse(false);
     }
