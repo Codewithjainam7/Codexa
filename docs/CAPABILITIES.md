@@ -163,3 +163,7 @@ Codexa provides five export formats for executive, regulatory, and developer wor
   - **Tab 4: Attack Surface**: Route discovery catalog, HTTP verb badges, ingress parameter maps, and access control status.
   - **Tab 5: OWASP & Compliance**: Finding distribution across OWASP Top 10 (2021) and CWE taxonomy.
 - **Cross-Platform Android App**: Built with Capacitor Android (`@capacitor/android`), featuring native safe-area insets (`env(safe-area-inset-bottom)`), optimized mobile touch targets, and offline report caching.
+
+### Multi-Language Variable Taint & Expanded Sanitizer Recognition (v3.6.5)
+- **Intra-Function Variable Taint**: Tracks tainted template literals and string formatting bindings across JavaScript/TypeScript (`db.query(q)`, `exec(cmd)`), Python (`cursor.execute(q)` with f-strings/`.format()`), and Go (`db.Query(stmt)` with `fmt.Sprintf`).
+- **False-Positive Reduction**: Recognizes `Path.normalize()`, `toRealPath()`, `FilenameUtils.getName()`, `UriComponentsBuilder`, HTML escaping helpers (`htmlEscape`, `escapeHtml`, `Encode.forHtml`), and safe parameterized command APIs (`execFile`, `spawnSync`, `shell=False`).
