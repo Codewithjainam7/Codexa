@@ -170,6 +170,62 @@ function analyzeJsTsStructure(rawCode, relPath) {
     }
   }
 
+  // 5. Intra-function multi-line template variable taint flow (const sql = `SELECT...${x}`; db.query(sql))
+  const taintedSqlTemplates = new Set();
+  const taintedCmdTemplates = new Set();
+  const assignTemplateRe = /\b(?:const|let|var)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*`([^`]*)`/g;
+  while ((m = assignTemplateRe.exec(clean)) !== null) {
+    const varName = m[1];
+    const body = m[2];
+    if (/\b(?:SELECT|INSERT|UPDATE|DELETE)\b[\s\S]*\$\{[^}]+\}/i.test(body)) {
+      taintedSqlTemplates.add(varName);
+    } else if (/\$\{[^}]+\}/.test(body)) {
+      taintedCmdTemplates.add(varName);
+    }
+  }
+
+  if (taintedSqlTemplates.size > 0) {
+    const sqlVarSink = /\b(?:query|execute|raw)\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:,|\))/g;
+    while ((m = sqlVarSink.exec(clean)) !== null) {
+      if (taintedSqlTemplates.has(m[1])) {
+        const line = lineNumberAt(clean, m.index);
+        findings.push({
+          ruleId: "CR-SQL-001",
+          title: "SQL Injection via Template Variable Flow",
+          category: "SECURITY",
+          severity: "CRITICAL",
+          cwe: "CWE-89",
+          file: relPath,
+          line,
+          snippet: (lines[line - 1] || "").trim().slice(0, 120),
+          description: `Multi-line template variable '${m[1]}' flows into database query sink without parameterization.`,
+          remediation: "Use parameterized bindings ($1, ?) instead of interpolating variables inside SQL templates."
+        });
+      }
+    }
+  }
+
+  if (taintedCmdTemplates.size > 0) {
+    const cmdVarSink = /\b(?:exec|execSync)\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:,|\))/g;
+    while ((m = cmdVarSink.exec(clean)) !== null) {
+      if (taintedCmdTemplates.has(m[1])) {
+        const line = lineNumberAt(clean, m.index);
+        findings.push({
+          ruleId: "CR-CMD-001",
+          title: "OS Command Injection via Template Variable Flow",
+          category: "SECURITY",
+          severity: "CRITICAL",
+          cwe: "CWE-78",
+          file: relPath,
+          line,
+          snippet: (lines[line - 1] || "").trim().slice(0, 120),
+          description: `Interpolated command template variable '${m[1]}' flows into shell execution sink.`,
+          remediation: "Use execFileSync / spawnSync with an argument array and shell: false."
+        });
+      }
+    }
+  }
+
   return findings;
 }
 
