@@ -3,6 +3,8 @@
  * Standard output format for GitHub Advanced Security and IDE extensions.
  */
 
+const crypto = require("crypto");
+
 function toSarifSeverity(severity) {
   switch (severity) {
     case "CRITICAL":
@@ -72,6 +74,13 @@ function generateSarif(scanResult) {
     if (f.provenance) {
       entry.properties = { provenance: f.provenance };
     }
+
+    const lineHash = crypto
+      .createHash("sha256")
+      .update(`${f.ruleId || ""}:${(f.file || "").replace(/\\/g, "/")}:${f.line || 1}:${(f.snippet || "").trim()}`)
+      .digest("hex")
+      .slice(0, 16);
+    entry.partialFingerprints = { primaryLocationLineHash: lineHash };
 
     return entry;
   });
