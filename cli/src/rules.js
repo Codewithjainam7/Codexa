@@ -1621,6 +1621,77 @@ const RULES = [
       }
       return null;
     }
+  },
+  {
+    id: "CR-SSRF-003",
+    title: "Outbound HTTP Request with Unvalidated User URL",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-918",
+    fileExtensions: [".js", ".ts"],
+    check: (line) => {
+      if (/\b(?:fetch|axios\.(?:get|post|put|delete|request))\s*\([^)]*\breq\.(?:query|params|body)\b/.test(line)) {
+        return {
+          description: "Outbound HTTP request receives unvalidated URL directly from request input.",
+          remediation: "Validate target host against an allowlist and block private/metadata IP ranges."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-SPEL-001",
+    title: "Spring Expression Language (SpEL) Injection",
+    category: "SECURITY",
+    severity: "CRITICAL",
+    cwe: "CWE-917",
+    fileExtensions: [".java"],
+    check: (line) => {
+      if (/parseExpression\s*\(/.test(line) && !/parseExpression\s*\(\s*"[^"]*"\s*\)/.test(line)) {
+        return {
+          description: "SpelExpressionParser.parseExpression() evaluates a non-literal expression.",
+          remediation: "Use SimpleEvaluationContext or avoid parsing untrusted expressions."
+        };
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-ZIP-001",
+    title: "Archive Extraction Path Traversal (Zip Slip)",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-22",
+    fileExtensions: [".java", ".py"],
+    check: (line, lineNum, ctx) => {
+      if (/ZipEntry\b|getNextEntry\s*\(|zipfile\.ZipFile/.test(line)) {
+        const nearby = (ctx?.codeLines || []).slice(ctx.index, ctx.index + 10).join("\n");
+        if (/(?:getName|extractall)\s*\(/.test(nearby) && !/(?:startsWith|normalize|toRealPath|commonpath)/.test(nearby)) {
+          return {
+            description: "Archive entry extraction lacks canonical destination prefix validation.",
+            remediation: "Resolve destination path canonically and verify it startsWith(targetDir)."
+          };
+        }
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-DOCKER-002",
+    title: "Dockerfile Runs Container as Root Without USER Instruction",
+    category: "SECURITY",
+    severity: "MEDIUM",
+    cwe: "CWE-250",
+    fileExtensions: ["dockerfile"],
+    check: (line, lineNum, ctx) => {
+      if (ctx?.index === 0 && !/^\s*USER\s+(?!root\b)\S+/im.test(ctx?.codeContent || "")) {
+        return {
+          description: "Dockerfile does not switch to a non-root USER.",
+          remediation: "Add a dedicated non-root user (e.g., USER appuser) before ENTRYPOINT/CMD."
+        };
+      }
+      return null;
+    }
   }
 ];
 
