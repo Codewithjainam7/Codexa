@@ -46,13 +46,13 @@ function generateMarkdownReport(result, options = {}) {
 
   lines.push(`### ⚠️ Detected Findings (${Math.min(maxRows, findings.length)} of ${findings.length} shown)`);
   lines.push(``);
-  lines.push(`| Severity | Rule ID | Location | Summary |`);
-  lines.push(`|:---:|:---|:---|:---|`);
+  lines.push(`| Severity | Rule ID | CWE | Location | Summary |`);
+  lines.push(`|:---:|:---|:---|:---|:---|`);
 
   const topFindings = findings.slice(0, maxRows);
   for (const f of topFindings) {
     const sevIcon = f.severity === "CRITICAL" ? "🔴" : f.severity === "HIGH" ? "🟠" : f.severity === "MEDIUM" ? "🟡" : "🔵";
-    lines.push(`| ${sevIcon} \`${escapeMdCell(f.severity)}\` | **${escapeMdCell(f.ruleId)}** | \`${escapeMdCell(f.file)}:${f.line}\` | ${escapeMdCell(f.title)} |`);
+    lines.push(`| ${sevIcon} \`${escapeMdCell(f.severity)}\` | **${escapeMdCell(f.ruleId)}** | \`${escapeMdCell(f.cwe || "N/A")}\` | \`${escapeMdCell(f.file)}:${f.line}\` | ${escapeMdCell(f.title)} |`);
   }
 
   lines.push(``);
