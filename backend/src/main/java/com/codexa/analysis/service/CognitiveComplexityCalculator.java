@@ -28,6 +28,7 @@ public class CognitiveComplexityCalculator {
         for (Node child : node.getChildNodes()) {
             if (child instanceof IfStmt ifStmt) {
                 complexity += 1 + nestingLevel;
+                complexity += evaluateBlock(ifStmt.getCondition(), nestingLevel);
                 complexity += evaluateBlock(ifStmt.getThenStmt(), nestingLevel + 1);
                 if (ifStmt.getElseStmt().isPresent()) {
                     Statement elseStmt = ifStmt.getElseStmt().get();
