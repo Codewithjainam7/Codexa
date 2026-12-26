@@ -9,7 +9,13 @@ function computeDelta(currentFindings, baselineSarifPath) {
     return {
       newFindings: currentFindings,
       fixedFindings: [],
-      existingFindings: []
+      existingFindings: [],
+      summary: {
+        added: currentFindings.length,
+        fixed: 0,
+        unchanged: 0,
+        filesImpacted: new Set(currentFindings.map(f => String(f.file || "").replace(/\\/g, "/"))).size
+      }
     };
   }
 
