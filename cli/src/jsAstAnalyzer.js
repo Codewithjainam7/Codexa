@@ -150,10 +150,17 @@ function analyzeJsTsStructure(rawCode, relPath) {
   }
 
   // 4. Multi-line dangerouslySetInnerHTML without DOMPurify.sanitize
+  const sanitizedHtmlVars = new Set();
+  const sanitizedAssignRe = /\b(?:const|let|var)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(?:DOMPurify\.sanitize|sanitizeHtml)\s*\(/g;
+  while ((m = sanitizedAssignRe.exec(clean)) !== null) {
+    sanitizedHtmlVars.add(m[1]);
+  }
   const innerHtmlSink = /dangerouslySetInnerHTML\s*=\s*\{\{([\s\S]*?)\}\}/g;
   while ((m = innerHtmlSink.exec(clean)) !== null) {
     const inner = m[1];
-    if (inner.includes("__html") && !inner.includes("DOMPurify.sanitize")) {
+    const htmlPropMatch = inner.match(/__html\s*:\s*([a-zA-Z_][a-zA-Z0-9_]*)/);
+    const isSanitizedVar = htmlPropMatch && sanitizedHtmlVars.has(htmlPropMatch[1]);
+    if (inner.includes("__html") && !inner.includes("DOMPurify.sanitize") && !isSanitizedVar) {
       const line = lineNumberAt(clean, m.index);
       findings.push({
         ruleId: "CR-JS-001",
