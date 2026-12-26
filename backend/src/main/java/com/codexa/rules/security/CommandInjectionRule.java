@@ -102,6 +102,15 @@ public class CommandInjectionRule implements AnalysisRule {
         if (expr instanceof StringLiteralExpr) {
             return false;
         }
+        if (expr.isArrayCreationExpr()) {
+            return expr.asArrayCreationExpr().getInitializer()
+                    .map(init -> init.getValues().stream().anyMatch(this::containsDynamicExpression))
+                    .orElse(true);
+        }
+        if (expr.isBinaryExpr()) {
+            var bin = expr.asBinaryExpr();
+            return containsDynamicExpression(bin.getLeft()) || containsDynamicExpression(bin.getRight());
+        }
         if (expr.isMethodCallExpr()) {
             MethodCallExpr mc = expr.asMethodCallExpr();
             String name = mc.getNameAsString();
