@@ -222,4 +222,17 @@
 | [`CR-TF-003`](rules/CR-TF-003.md) | Terraform Public Ingress on Sensitive Port | HIGH | SECURITY | CWE-284 | Detects Terraform security group rules exposing SSH/RDP/DB ports (`22`, `3389`, `5432`, `3306`) to `0.0.0.0/0`. |
 | [`CR-GRAPHQL-002`](rules/CR-GRAPHQL-002.md) | GraphQL Query Batching Enabled Without Rate Limits | MEDIUM | SECURITY | CWE-770 | Flags GraphQL server configs enabling `allowBatchedHttpRequests: true` without batch-size limits. |
 
+---
+
+## 17. CORS Credentials, YAML Deserialization, SSRF, SpEL, Zip Slip & Root Containers (v3.6.6)
+
+| Rule ID | Title | Severity | Category | CWE ID | Detection Target & Logic |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [`CR-CORS-003`](rules/CR-CORS-003.md) | CORS Wildcard Origin Combined with Credentials | HIGH | SECURITY | CWE-942 | Detects `origin: "*"` paired with `credentials: true` in CORS middleware configs. |
+| [`CR-DESER-003`](rules/CR-DESER-003.md) | Unsafe YAML Deserialization Without SafeLoader | CRITICAL | SECURITY | CWE-502 | Flags Python `yaml.load()` without `SafeLoader` and Java SnakeYAML `new Yaml().load()`. |
+| [`CR-SSRF-003`](rules/CR-SSRF-003.md) | Outbound HTTP Request with Unvalidated User URL | HIGH | SECURITY | CWE-918 | Flags `fetch`/`axios` calls receiving unvalidated URLs from `req.query`/`req.params`/`req.body`. |
+| [`CR-SPEL-001`](rules/CR-SPEL-001.md) | Spring Expression Language (SpEL) Injection | CRITICAL | SECURITY | CWE-917 | Detects `parseExpression(...)` with non-literal expressions outside `SimpleEvaluationContext`. |
+| [`CR-ZIP-001`](rules/CR-ZIP-001.md) | Archive Extraction Path Traversal (Zip Slip) | HIGH | SECURITY | CWE-22 | Flags `ZipEntry.getName()` / `extractall()` without canonical destination prefix validation. |
+| [`CR-DOCKER-002`](rules/CR-DOCKER-002.md) | Dockerfile Runs Container as Root Without USER Instruction | MEDIUM | SECURITY | CWE-250 | Detects Dockerfiles omitting a non-root `USER` instruction before `CMD`/`ENTRYPOINT`. |
+
 
