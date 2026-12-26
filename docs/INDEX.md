@@ -71,6 +71,12 @@ Welcome to the definitive documentation portal for **Codexa: Deterministic AST C
 * [CR-COOKIE-001: Cookie Missing HttpOnly or Secure Flag](rules/CR-COOKIE-001.md)
 * [CR-TF-003: Terraform Public Ingress on Sensitive Port](rules/CR-TF-003.md)
 * [CR-GRAPHQL-002: GraphQL Query Batching Enabled Without Rate Limits](rules/CR-GRAPHQL-002.md)
+* [CR-CORS-003: CORS Wildcard Origin Combined with Credentials](rules/CR-CORS-003.md)
+* [CR-DESER-003: Unsafe YAML Deserialization Without SafeLoader](rules/CR-DESER-003.md)
+* [CR-SSRF-003: Outbound HTTP Request with Unvalidated User URL](rules/CR-SSRF-003.md)
+* [CR-SPEL-001: Spring Expression Language (SpEL) Injection](rules/CR-SPEL-001.md)
+* [CR-ZIP-001: Archive Extraction Path Traversal (Zip Slip)](rules/CR-ZIP-001.md)
+* [CR-DOCKER-002: Dockerfile Runs Container as Root Without USER Instruction](rules/CR-DOCKER-002.md)
 
 ### Advanced Web, Application Protocols & CI/CD
 * [CR-HTTP-001: HTTP Request Smuggling & Hop-by-Hop Header Injection](rules/CR-HTTP-001.md)
