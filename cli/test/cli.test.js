@@ -797,3 +797,39 @@ test("v3.6.5 WorkerPool Deduplication, CR-COOKIE-001/CR-JS-001 Autofixers, SARIF
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test("v3.6.6 Autofixers, SARIF helpUri, Policy maxLow, Markdown CWE & Baseline Summary", () => {
+  const { applyAutofix } = require("../src/autofix");
+  const { generateSarif } = require("../src/sarif");
+  const { evaluatePolicy } = require("../src/policy");
+  const { computeDelta } = require("../src/baseline");
+  const { generateMarkdownReport } = require("../src/markdownReport");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-v366-"));
+
+  const pyFile = path.join(tmpDir, "cfg.py");
+  fs.writeFileSync(pyFile, "data = yaml.load(raw)\n");
+  assert.strictEqual(applyAutofix(pyFile, { ruleId: "CR-DESER-003", line: 1 }), true);
+  assert(fs.readFileSync(pyFile, "utf8").includes("yaml.safe_load(raw)"));
+
+  const corsFile = path.join(tmpDir, "cors.js");
+  fs.writeFileSync(corsFile, "app.use(cors({ origin: '*', credentials: true }));\n");
+  assert.strictEqual(applyAutofix(corsFile, { ruleId: "CR-CORS-003", line: 1 }), true);
+  assert(fs.readFileSync(corsFile, "utf8").includes("credentials: false"));
+
+  const sampleFindings = [{ ruleId: "CR-DESER-003", title: "Unsafe YAML", description: "desc", remediation: "fix", category: "SECURITY", severity: "LOW", cwe: "CWE-502", file: "cfg.py", line: 1, snippet: "yaml.load(raw)" }];
+  const sarif = generateSarif({ target: tmpDir, findings: sampleFindings });
+  assert(sarif.runs[0].tool.driver.rules[0].helpUri.includes("CR-DESER-003.md"));
+
+  const pol = evaluatePolicy(sampleFindings, 95, { maxLow: 0 });
+  assert.strictEqual(pol.passed, false);
+  assert.strictEqual(pol.summary.lowCount, 1);
+
+  const delta = computeDelta(sampleFindings, path.join(tmpDir, "missing-baseline.sarif"));
+  assert.strictEqual(delta.summary.added, 1);
+
+  const md = generateMarkdownReport({ target: tmpDir, findings: sampleFindings, metrics: { score: 95, grade: "A", breakdown: { low: 1, total: 1 } } });
+  assert(md.includes("| Severity | Rule ID | CWE | Location | Summary |"));
+  assert(md.includes("`CWE-502`"));
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
