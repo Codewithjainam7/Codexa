@@ -1578,6 +1578,49 @@ const RULES = [
       }
       return null;
     }
+  },
+  {
+    id: "CR-CORS-003",
+    title: "CORS Wildcard Origin Combined with Credentials",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-942",
+    fileExtensions: [".js", ".ts", ".java", ".py"],
+    check: (line, lineNum, ctx) => {
+      if (/\borigin\s*:\s*["']\*["']/i.test(line)) {
+        const nearby = (ctx?.codeLines || []).slice(Math.max(0, ctx.index - 2), ctx.index + 5).join("\n");
+        if (/\bcredentials\s*:\s*true\b/i.test(nearby)) {
+          return {
+            description: "CORS policy allows wildcard origin '*' alongside credentials: true.",
+            remediation: "Restrict origin to an explicit allowlist of trusted domains or set credentials: false."
+          };
+        }
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-DESER-003",
+    title: "Unsafe YAML Deserialization Without SafeLoader",
+    category: "SECURITY",
+    severity: "CRITICAL",
+    cwe: "CWE-502",
+    fileExtensions: [".py", ".java"],
+    check: (line) => {
+      if (/\byaml\.load\s*\(/i.test(line) && !/SafeLoader|CSafeLoader/i.test(line)) {
+        return {
+          description: "Python yaml.load() invoked without SafeLoader permits arbitrary object instantiation.",
+          remediation: "Use yaml.safe_load(...) or pass Loader=yaml.SafeLoader."
+        };
+      }
+      if (/new\s+Yaml\s*\(\s*\)\s*\.load\s*\(/i.test(line)) {
+        return {
+          description: "SnakeYAML new Yaml().load() uses unrestricted constructor enabling RCE.",
+          remediation: "Instantiate Yaml with new SafeConstructor(new LoaderOptions())."
+        };
+      }
+      return null;
+    }
   }
 ];
 
