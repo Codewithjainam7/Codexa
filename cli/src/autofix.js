@@ -78,6 +78,14 @@ function applyAutofix(filePath, finding) {
     line = line.replace(/\.innerHTML(\s*=)/, ".textContent$1");
     modified = true;
   }
+  if (finding.ruleId === "CR-DESER-003" && /\byaml\.load\s*\(/i.test(line)) {
+    line = line.replace(/\byaml\.load\s*\(/i, "yaml.safe_load(");
+    modified = true;
+  }
+  if (finding.ruleId === "CR-CORS-003" && /\bcredentials\s*:\s*true\b/i.test(line)) {
+    line = line.replace(/\b(credentials\s*:\s*)true\b/i, "$1false");
+    modified = true;
+  }
 
   if (modified) {
     lines[targetIndex] = line;
