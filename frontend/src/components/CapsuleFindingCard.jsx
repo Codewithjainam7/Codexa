@@ -91,6 +91,12 @@ export default function CapsuleFindingCard({ finding, defaultExpanded = false, g
       {/* 2. Expanded Capsule Window with Morph Open/Close Animations */}
       {isOpen && (
         <div 
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              handleToggle();
+            }
+          }}
           className={`bg-[var(--bg-card)] border ${getSeverityBorder(f.severity)} shadow-2xl backdrop-blur-xl rounded-2xl sm:rounded-3xl p-5 sm:p-7 space-y-5 transition-all duration-300 overflow-hidden ${
             isClosing ? 'animate-capsule-close' : 'animate-capsule-open'
           }`}
