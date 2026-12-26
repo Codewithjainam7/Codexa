@@ -226,6 +226,51 @@ function analyzeJsTsStructure(rawCode, relPath) {
     }
   }
 
+  // 6. Intra-function taint flow for Open Redirect (res.redirect) and SSRF (axios/fetch)
+  const taintedUserVars = new Set();
+  const userInputAssignRe = /\b(?:const|let|var)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(?:[^;\n]*\breq\.(?:query|params|body)\b[^;\n]*|`[^`]*\$\{[^}]*req\.(?:query|params|body)[^}]*\}[^`]*`)/g;
+  while ((m = userInputAssignRe.exec(clean)) !== null) {
+    taintedUserVars.add(m[1]);
+  }
+  if (taintedUserVars.size > 0) {
+    const redirectSinkRe = /\bres\.redirect\s*\(\s*(?:[^,)]*,\s*)?([a-zA-Z_][a-zA-Z0-9_]*)\s*\)/g;
+    while ((m = redirectSinkRe.exec(clean)) !== null) {
+      if (taintedUserVars.has(m[1])) {
+        const line = lineNumberAt(clean, m.index);
+        findings.push({
+          ruleId: "CR-REDIRECT-001",
+          title: "Open Redirect via Tainted Request Variable",
+          category: "SECURITY",
+          severity: "HIGH",
+          cwe: "CWE-601",
+          file: relPath,
+          line,
+          snippet: (lines[line - 1] || "").trim().slice(0, 120),
+          description: `User-controlled variable '${m[1]}' flows into res.redirect() without allowlist validation.`,
+          remediation: "Validate redirect targets against an explicit allowlist of relative paths or trusted hosts."
+        });
+      }
+    }
+    const ssrfSinkRe = /\b(?:fetch|axios\.(?:get|post|put|delete|request))\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:,|\))/g;
+    while ((m = ssrfSinkRe.exec(clean)) !== null) {
+      if (taintedUserVars.has(m[1])) {
+        const line = lineNumberAt(clean, m.index);
+        findings.push({
+          ruleId: "CR-SSRF-003",
+          title: "SSRF via Tainted Request URL Variable",
+          category: "SECURITY",
+          severity: "HIGH",
+          cwe: "CWE-918",
+          file: relPath,
+          line,
+          snippet: (lines[line - 1] || "").trim().slice(0, 120),
+          description: `User-controlled URL variable '${m[1]}' flows into outbound HTTP client call.`,
+          remediation: "Enforce hostname allowlisting and block private/link-local IP ranges before fetching."
+        });
+      }
+    }
+  }
+
   return findings;
 }
 
