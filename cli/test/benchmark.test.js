@@ -152,3 +152,31 @@ test("v3.6.5 Multi-Language Variable Taint & Extended Rule Coverage", () => {
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test("v3.6.6 DOMPurify Variable Exemption, SSRF/Redirect Taint & SpEL/ZipSlip/Docker Rules", () => {
+  const { analyzeJsTsStructure } = require("../src/jsAstAnalyzer");
+  const { scanProject } = require("../src/scanner");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-v366-bench-"));
+
+  const safeJsx = "const clean = DOMPurify.sanitize(raw);\nexport const Safe = () => <div dangerouslySetInnerHTML={{ __html: clean }} />;\n";
+  assert.strictEqual(analyzeJsTsStructure(safeJsx, "Safe.jsx").filter(h => h.ruleId === "CR-JS-001").length, 0);
+
+  const taintJs = "function go(req, res) {\n  const dest = req.query.next;\n  res.redirect(dest);\n  const target = req.body.url;\n  fetch(target);\n}\n";
+  const taintHits = analyzeJsTsStructure(taintJs, "routes.js");
+  assert(taintHits.some(h => h.ruleId === "CR-REDIRECT-001"), "Expected CR-REDIRECT-001 variable taint");
+  assert(taintHits.some(h => h.ruleId === "CR-SSRF-003"), "Expected CR-SSRF-003 variable taint");
+
+  fs.writeFileSync(path.join(tmpDir, "cors.js"), "app.use(cors({\n  origin: '*',\n  credentials: true\n}));\n");
+  fs.writeFileSync(path.join(tmpDir, "load.py"), "obj = yaml.load(payload)\n");
+  fs.writeFileSync(path.join(tmpDir, "SpelSvc.java"), "parser.parseExpression(userExpr);\n");
+  fs.writeFileSync(path.join(tmpDir, "Unzip.java"), "ZipEntry entry = zis.getNextEntry();\nnew File(dest, entry.getName());\n");
+  fs.writeFileSync(path.join(tmpDir, "Dockerfile"), "FROM node:20-alpine\nCMD [\"node\", \"app.js\"]\n");
+
+  const res = scanProject(tmpDir);
+  const ids = new Set(res.findings.map(f => f.ruleId));
+  for (const r of ["CR-CORS-003", "CR-DESER-003", "CR-SPEL-001", "CR-ZIP-001", "CR-DOCKER-002"]) {
+    assert(ids.has(r), `Expected ${r}, got: ${[...ids].join(", ")}`);
+  }
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
