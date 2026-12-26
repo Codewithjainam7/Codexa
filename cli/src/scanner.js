@@ -323,6 +323,43 @@ function scanFile(filePath, rootDir = process.cwd(), options = {}) {
     }
     const sinkMatch = cl.match(sqlSinkVarRegex);
     if (sinkMatch && taintedSqlVars.has(sinkMatch[1])) {
+      // existing SQL sink handling follows
+    }
+  }
+
+  // 2b. Command Variable Taint Propagation (Go fmt.Sprintf -> exec.Command / Python f-string -> subprocess shell=True)
+  const taintedCmdVars = new Set();
+  const cmdVarAssignRegex = /(?:const|let|var)?\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*:?=\s*(?:fmt\.Sprintf\s*\(|f["'][^"']*\{[^}]+\}|`[^`]*\$\{[^}]+\})/i;
+  const cmdSinkVarRegex = /(?:exec\.Command\s*\(\s*["'](?:sh|bash|cmd)["']\s*,\s*["']-c["']\s*,\s*([a-zA-Z_][a-zA-Z0-9_]*)|subprocess\.(?:run|Popen|call)\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*,[^)]*shell\s*=\s*True)/i;
+
+  for (let i = 0; i < codeLines.length; i++) {
+    const cl = codeLines[i];
+    const assignMatch = cl.match(cmdVarAssignRegex);
+    if (assignMatch) {
+      taintedCmdVars.add(assignMatch[1]);
+    }
+    const sinkMatch = cl.match(cmdSinkVarRegex);
+    const varName = sinkMatch && (sinkMatch[1] || sinkMatch[2]);
+    if (varName && taintedCmdVars.has(varName)) {
+      const lineNum = i + 1;
+      const dedupKey = `${relativePath}:${lineNum}:CR-CMD-001`;
+      if (!seenKeys.has(dedupKey)) {
+        seenKeys.add(dedupKey);
+        findings.push({
+          ruleId: "CR-CMD-001",
+          title: "OS Command Injection via Tainted Variable",
+          category: "SECURITY",
+          severity: "CRITICAL",
+          cwe: "CWE-78",
+          file: relativePath,
+          line: lineNum,
+          snippet: lines[i].trim().slice(0, 120),
+          description: `Formatted command variable '${varName}' flows into shell execution sink.`,
+          remediation: "Pass arguments as an explicit array with shell disabled."
+        });
+      }
+    }
+  }
       const lineNum = i + 1;
       const dedupKey = `${relativePath}:${lineNum}:CWE-89`;
       if (!seenKeys.has(dedupKey)) {
