@@ -31,6 +31,7 @@ function generateSarif(scanResult) {
         shortDescription: { text: f.title },
         fullDescription: { text: f.description },
         help: { text: f.remediation },
+        helpUri: `https://github.com/Codewithjainam7/Codexa/blob/main/docs/rules/${encodeURIComponent(f.ruleId)}.md`,
         properties: {
           category: f.category,
           severity: f.severity,
