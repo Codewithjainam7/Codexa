@@ -52,3 +52,7 @@ export function getSeverityPriority(severity) {
   const rank = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, INFO: 0 };
   return rank[String(severity || 'INFO').toUpperCase()] ?? 0;
 }
+
+export function getSeverityLabel(severity) {
+  return getSeverityBadgeStyle(severity).label;
+}
