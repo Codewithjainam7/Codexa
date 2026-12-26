@@ -7,7 +7,7 @@ import SbomDependencyGraph from '../SbomDependencyGraph';
 import CognitiveComplexityHeatmap from '../CognitiveComplexityHeatmap';
 import { calculateSeverityBreakdown } from '../../lib/riskCalculator';
 import { detectLanguageFromPath } from '../../lib/langDetector';
-import { getSeverityPriority } from '../../lib/severityBadges';
+import { getSeverityPriority, getSeverityLabel } from '../../lib/severityBadges';
 import { isSafeHttpUrl } from '../../lib/urlUtils';
 import { isValidZipFile, normalizeGitHubRepoUrl } from '../../lib/validators';
 import { truncateMiddle } from '../../lib/stringUtils';
@@ -110,6 +110,9 @@ describe('Dashboard Visual Components', () => {
     expect(isEnterKey({ key: 'Enter' })).toBe(true);
     expect(hexToRgba('not-a-hex', 0.5)).toBe('rgba(255, 255, 255, 0.5)');
     expect(THEME_TOKENS.light.bgApp).toBe('#F8FAFC');
+    expect(getSeverityLabel('CRITICAL')).toBe('Critical');
+    expect(matchFindingFields({ ruleId: 'CR-SQL-001', severity: 'CRITICAL', title: 'SQLi' }, 'rule:cr-sql sev:crit')).toBe(true);
+    expect(matchFindingFields({ ruleId: 'CR-SQL-001', severity: 'LOW', title: 'SQLi' }, 'sev:crit')).toBe(false);
   });
 
   it('CapsuleFindingCard supports keyboard Enter/Space toggle and ARIA expanded state', () => {
@@ -129,6 +132,8 @@ describe('Dashboard Visual Components', () => {
     const card = screen.getByRole('button');
     expect(card).toHaveAttribute('aria-expanded', 'false');
     fireEvent.keyDown(card, { key: 'Enter' });
-    expect(screen.getByText(/Unsanitized SQL query/i)).toBeInTheDocument();
+    const desc = screen.getByText(/Unsanitized SQL query/i);
+    expect(desc).toBeInTheDocument();
+    fireEvent.keyDown(desc, { key: 'Escape' });
   });
 });
