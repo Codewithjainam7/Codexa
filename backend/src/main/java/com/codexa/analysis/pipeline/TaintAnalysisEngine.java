@@ -29,18 +29,18 @@ public class TaintAnalysisEngine {
             "RequestParam", "PathVariable", "RequestBody", "RequestHeader", "ModelAttribute"
     );
 
-    private static final Map<String, String> CRITICAL_SINKS = Map.of(
-            "executeQuery", "SQL_INJECTION",
-            "executeUpdate", "SQL_INJECTION",
-            "createNativeQuery", "SQL_INJECTION",
-            "queryForList", "SQL_INJECTION",
-            "queryForObject", "SQL_INJECTION",
-            "exec", "COMMAND_INJECTION",
-            "start", "COMMAND_INJECTION",
-            "readObject", "DESERIALIZATION",
-            "sendRedirect", "OPEN_REDIRECT",
-            "forName", "UNSAFE_REFLECTION",
-            "parseExpression", "SPEL_INJECTION"
+    private static final Map<String, String> CRITICAL_SINKS = Map.ofEntries(
+            Map.entry("executeQuery", "SQL_INJECTION"),
+            Map.entry("executeUpdate", "SQL_INJECTION"),
+            Map.entry("createNativeQuery", "SQL_INJECTION"),
+            Map.entry("queryForList", "SQL_INJECTION"),
+            Map.entry("queryForObject", "SQL_INJECTION"),
+            Map.entry("exec", "COMMAND_INJECTION"),
+            Map.entry("start", "COMMAND_INJECTION"),
+            Map.entry("readObject", "DESERIALIZATION"),
+            Map.entry("sendRedirect", "OPEN_REDIRECT"),
+            Map.entry("forName", "UNSAFE_REFLECTION"),
+            Map.entry("parseExpression", "SPEL_INJECTION")
     );
 
     private final TaintSanitizerRecognizer sanitizerRecognizer;

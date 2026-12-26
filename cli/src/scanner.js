@@ -323,7 +323,23 @@ function scanFile(filePath, rootDir = process.cwd(), options = {}) {
     }
     const sinkMatch = cl.match(sqlSinkVarRegex);
     if (sinkMatch && taintedSqlVars.has(sinkMatch[1])) {
-      // existing SQL sink handling follows
+      const lineNum = i + 1;
+      const dedupKey = `${relativePath}:${lineNum}:CWE-89`;
+      if (!seenKeys.has(dedupKey)) {
+        seenKeys.add(dedupKey);
+        findings.push({
+          ruleId: "CR-SQL-001",
+          title: "SQL Injection via Dynamic Variable Flow",
+          category: "SECURITY",
+          severity: "CRITICAL",
+          cwe: "CWE-89",
+          file: relativePath,
+          line: lineNum,
+          snippet: lines[i].trim().slice(0, 120),
+          description: `Tainted dynamic SQL variable '${sinkMatch[1]}' flows into query execution sink without parameterization.`,
+          remediation: "Use parameterized PreparedStatement placeholders ('?' or '$1') instead of building dynamic SQL strings."
+        });
+      }
     }
   }
 
@@ -356,25 +372,6 @@ function scanFile(filePath, rootDir = process.cwd(), options = {}) {
           snippet: lines[i].trim().slice(0, 120),
           description: `Formatted command variable '${varName}' flows into shell execution sink.`,
           remediation: "Pass arguments as an explicit array with shell disabled."
-        });
-      }
-    }
-  }
-      const lineNum = i + 1;
-      const dedupKey = `${relativePath}:${lineNum}:CWE-89`;
-      if (!seenKeys.has(dedupKey)) {
-        seenKeys.add(dedupKey);
-        findings.push({
-          ruleId: "CR-SQL-001",
-          title: "SQL Injection via Dynamic Variable Flow",
-          category: "SECURITY",
-          severity: "CRITICAL",
-          cwe: "CWE-89",
-          file: relativePath,
-          line: lineNum,
-          snippet: lines[i].trim().slice(0, 120),
-          description: `Tainted dynamic SQL variable '${sinkMatch[1]}' flows into query execution sink without parameterization.`,
-          remediation: "Use parameterized PreparedStatement placeholders ('?' or '$1') instead of building dynamic SQL strings."
         });
       }
     }
