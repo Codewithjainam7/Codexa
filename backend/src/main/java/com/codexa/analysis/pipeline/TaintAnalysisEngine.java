@@ -39,7 +39,8 @@ public class TaintAnalysisEngine {
             "start", "COMMAND_INJECTION",
             "readObject", "DESERIALIZATION",
             "sendRedirect", "OPEN_REDIRECT",
-            "forName", "UNSAFE_REFLECTION"
+            "forName", "UNSAFE_REFLECTION",
+            "parseExpression", "SPEL_INJECTION"
     );
 
     private final TaintSanitizerRecognizer sanitizerRecognizer;
