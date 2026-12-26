@@ -4,6 +4,12 @@ All notable changes to the Codexa Code Security & Production Readiness Platform 
 
 ---
 
+## [3.6.6] - 2026-12-26
+### SpEL, Zip Slip, Unsafe YAML, SSRF & Precision Taint Upgrades
+- **New Security & IaC Rules**: Added `CR-CORS-003` (wildcard CORS + credentials), `CR-DESER-003` (SnakeYAML `new Yaml().load()` / Python `yaml.load()`), `CR-SSRF-003` (unvalidated Node `fetch`/`axios` URL), `CR-SPEL-001` (Spring SpEL injection), `CR-ZIP-001` (Zip Slip path traversal), and `CR-DOCKER-002` (missing non-root `USER`).
+- **Engine Precision & Taint Upgrades**: Added `DOMPurify.sanitize`/`sanitizeHtml` variable exemptions and `res.redirect`/`fetch`/`axios` variable taint in `jsAstAnalyzer.js`, Go/Python command variable taint in `scanner.js`, `parseExpression` sink + `startsWith` sanitizer in `TaintAnalysisEngine`/`TaintSanitizerRecognizer`, static `String[]` exemptions in `CommandInjectionRule`, and `if`-condition operator counting in `CognitiveComplexityCalculator`.
+- **CLI & UI Enhancements**: Added `CR-DESER-003`/`CR-CORS-003` autofixers, SARIF `helpUri`, CWE column in `markdownReport.js`, `maxLow` policy threshold, `baseline.js` fallback summary, `rule:`/`sev:` search prefixes, `getSeverityLabel`, and `Escape` key collapse in `CapsuleFindingCard`.
+
 ## [3.6.5] - 2026-12-22
 ### Multi-Language Variable Taint, Precision Sanitizers & 95+ Rules
 - **New Security & IaC Rules**: Added `CR-REDIRECT-001` (Spring open redirect), `CR-REFLECT-001` (unsafe reflection / `Class.forName`), `CR-COOKIE-001` (missing `HttpOnly`/`Secure` cookie flags), `CR-TF-003` (Terraform `0.0.0.0/0` ingress on sensitive ports), and `CR-GRAPHQL-002` (unbounded GraphQL batching).
