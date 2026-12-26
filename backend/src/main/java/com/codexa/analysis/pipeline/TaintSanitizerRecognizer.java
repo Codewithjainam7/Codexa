@@ -34,7 +34,8 @@ public class TaintSanitizerRecognizer {
             "escapeHtml",
             "normalize",
             "toRealPath",
-            "getName"
+            "getName",
+            "startsWith"
     );
 
     private static final Set<String> KNOWN_SANITIZER_CLASSES = Set.of(
