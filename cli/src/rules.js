@@ -1692,6 +1692,43 @@ const RULES = [
       }
       return null;
     }
+  },
+  {
+    id: "CR-LDAP-001",
+    title: "LDAP Filter Injection via Unescaped JNDI Search",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-90",
+    fileExtensions: [".java"],
+    check: (line, lineNum, ctx) => {
+      if (/\.search\s*\([^)]*(?:\+|String\.format)/.test(line)) {
+        const content = ctx?.codeContent || "";
+        if (content.includes("DirContext") || content.includes("LdapContext") || content.includes("ldap")) {
+          return {
+            description: "JNDI DirContext.search() constructs an LDAP filter using dynamic concatenation.",
+            remediation: "Use parameterized search filters ('(uid={0})') or LdapEncoder.filterEncode()."
+          };
+        }
+      }
+      return null;
+    }
+  },
+  {
+    id: "CR-XPATH-001",
+    title: "XPath Expression Injection",
+    category: "SECURITY",
+    severity: "HIGH",
+    cwe: "CWE-643",
+    fileExtensions: [".java"],
+    check: (line) => {
+      if (/xpath\.(?:compile|evaluate)\s*\([^)]*\+/i.test(line)) {
+        return {
+          description: "XPath expression is dynamically concatenated without XPathVariableResolver.",
+          remediation: "Bind dynamic values through XPathVariableResolver instead of concatenating strings."
+        };
+      }
+      return null;
+    }
   }
 ];
 
