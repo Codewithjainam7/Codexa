@@ -180,3 +180,25 @@ test("v3.6.6 DOMPurify Variable Exemption, SSRF/Redirect Taint & SpEL/ZipSlip/Do
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test("v3.6.7 Reassignment Taint, ReDoS/Proto JS AST, Python/Go SSRF/Path Taint & LDAP/XPath Rules", () => {
+  const { analyzeJsTsStructure } = require("../src/jsAstAnalyzer");
+  const { scanProject } = require("../src/scanner");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codexa-v367-bench-"));
+
+  const jsCode = "function handle(req, res) {\n  let rx;\n  rx = req.query.pat;\n  new RegExp(rx);\n  Object.assign({}, req.body);\n}\n";
+  const jsHits = analyzeJsTsStructure(jsCode, "handler.js");
+  assert(jsHits.some(h => h.ruleId === "CR-REDOS-001"), "Expected CR-REDOS-001 reassignment taint");
+  assert(jsHits.some(h => h.ruleId === "CR-PROTO-001"), "Expected CR-PROTO-001 req.body merge");
+
+  fs.writeFileSync(path.join(tmpDir, "client.py"), "def fetch(h, p):\n    u = f\"https://{h}/data\"\n    requests.get(u)\n    fp = f\"/var/data/{p}\"\n    open(fp)\n");
+  fs.writeFileSync(path.join(tmpDir, "DirSvc.java"), "ctx.search(\"ou=people\", \"(uid=\" + user + \")\", null);\nxpath.evaluate(\"//user[@id='\" + user + \"']\", doc);\n");
+
+  const res = scanProject(tmpDir);
+  const ids = new Set(res.findings.map(f => f.ruleId));
+  for (const r of ["CR-SEC-004", "CR-PATH-001", "CR-LDAP-001", "CR-XPATH-001"]) {
+    assert(ids.has(r), `Expected ${r}, got: ${[...ids].join(", ")}`);
+  }
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
