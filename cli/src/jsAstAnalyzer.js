@@ -233,9 +233,9 @@ function analyzeJsTsStructure(rawCode, relPath) {
     }
   }
 
-  // 6. Intra-function taint flow for Open Redirect (res.redirect) and SSRF (axios/fetch)
+  // 6. Intra-function taint flow for Open Redirect (res.redirect), SSRF (axios/fetch), ReDoS (new RegExp), & Prototype Pollution
   const taintedUserVars = new Set();
-  const userInputAssignRe = /\b(?:const|let|var)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(?:[^;\n]*\breq\.(?:query|params|body)\b[^;\n]*|`[^`]*\$\{[^}]*req\.(?:query|params|body)[^}]*\}[^`]*`)/g;
+  const userInputAssignRe = /(?:^|[;\n])\s*(?:(?:const|let|var)\s+)?([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(?:[^;\n]*\breq\.(?:query|params|body)\b[^;\n]*|`[^`]*\$\{[^}]*req\.(?:query|params|body)[^}]*\}[^`]*`)/g;
   while ((m = userInputAssignRe.exec(clean)) !== null) {
     taintedUserVars.add(m[1]);
   }
@@ -276,6 +276,41 @@ function analyzeJsTsStructure(rawCode, relPath) {
         });
       }
     }
+    const regexSinkRe = /\bnew\s+RegExp\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:,|\))/g;
+    while ((m = regexSinkRe.exec(clean)) !== null) {
+      if (taintedUserVars.has(m[1])) {
+        const line = lineNumberAt(clean, m.index);
+        findings.push({
+          ruleId: "CR-REDOS-001",
+          title: "Dynamic RegExp Construction from User Input (ReDoS)",
+          category: "SECURITY",
+          severity: "HIGH",
+          cwe: "CWE-1333",
+          file: relPath,
+          line,
+          snippet: (lines[line - 1] || "").trim().slice(0, 120),
+          description: `User-controlled variable '${m[1]}' flows into new RegExp(), enabling catastrophic backtracking DoS.`,
+          remediation: "Escape regex metacharacters or use literal/precompiled patterns."
+        });
+      }
+    }
+  }
+
+  const protoAssignRe = /\b(?:Object\.assign|_\.merge|lodash\.merge|deepMerge)\s*\([^,)]+,\s*req\.body\b/g;
+  while ((m = protoAssignRe.exec(clean)) !== null) {
+    const line = lineNumberAt(clean, m.index);
+    findings.push({
+      ruleId: "CR-PROTO-001",
+      title: "Prototype Pollution via Unvalidated req.body Merge",
+      category: "SECURITY",
+      severity: "HIGH",
+      cwe: "CWE-1321",
+      file: relPath,
+      line,
+      snippet: (lines[line - 1] || "").trim().slice(0, 120),
+      description: "Merging raw req.body directly into an object allows __proto__ or constructor pollution.",
+      remediation: "Pick explicit allowlisted fields or validate payload schema before merging."
+    });
   }
 
   return findings;
