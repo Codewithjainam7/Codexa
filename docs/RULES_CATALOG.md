@@ -235,4 +235,13 @@
 | [`CR-ZIP-001`](rules/CR-ZIP-001.md) | Archive Extraction Path Traversal (Zip Slip) | HIGH | SECURITY | CWE-22 | Flags `ZipEntry.getName()` / `extractall()` without canonical destination prefix validation. |
 | [`CR-DOCKER-002`](rules/CR-DOCKER-002.md) | Dockerfile Runs Container as Root Without USER Instruction | MEDIUM | SECURITY | CWE-250 | Detects Dockerfiles omitting a non-root `USER` instruction before `CMD`/`ENTRYPOINT`. |
 
+---
+
+## 18. Directory & XML Injection Rules (v3.6.7)
+
+| Rule ID | Title | Severity | Category | CWE ID | Detection Target & Logic |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [`CR-LDAP-001`](rules/CR-LDAP-001.md) | LDAP Filter Injection via Unescaped JNDI Search | HIGH | SECURITY | CWE-90 | Flags `DirContext.search(...)` filter strings built with `+` concatenation or `String.format`. |
+| [`CR-XPATH-001`](rules/CR-XPATH-001.md) | XPath Expression Injection | HIGH | SECURITY | CWE-643 | Detects `XPath.compile(...)` and `XPath.evaluate(...)` built with dynamic concatenation. |
+
 

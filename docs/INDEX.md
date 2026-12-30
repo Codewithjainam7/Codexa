@@ -77,6 +77,8 @@ Welcome to the definitive documentation portal for **Codexa: Deterministic AST C
 * [CR-SPEL-001: Spring Expression Language (SpEL) Injection](rules/CR-SPEL-001.md)
 * [CR-ZIP-001: Archive Extraction Path Traversal (Zip Slip)](rules/CR-ZIP-001.md)
 * [CR-DOCKER-002: Dockerfile Runs Container as Root Without USER Instruction](rules/CR-DOCKER-002.md)
+* [CR-LDAP-001: LDAP Filter Injection via Unescaped JNDI Search](rules/CR-LDAP-001.md)
+* [CR-XPATH-001: XPath Expression Injection](rules/CR-XPATH-001.md)
 
 ### Advanced Web, Application Protocols & CI/CD
 * [CR-HTTP-001: HTTP Request Smuggling & Hop-by-Hop Header Injection](rules/CR-HTTP-001.md)

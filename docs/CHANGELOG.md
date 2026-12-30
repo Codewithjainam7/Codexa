@@ -4,6 +4,11 @@ All notable changes to the Codexa Code Security & Production Readiness Platform 
 
 ---
 
+## [3.6.7] - 2026-12-30
+### Engine Taint Propagation, Reassignment Tracking & LDAP/XPath Rules
+- **Backend Taint & Rule Upgrades**: Added `StringBuilder`/`StringBuffer.append(...)` taint propagation, `ObjectCreationExpr` sinks (`new ProcessBuilder`, `new URL`), and `URI.create`/`search`/`evaluate` sinks in `TaintAnalysisEngine`; upgraded `SsrfVulnerabilityRule` to catch variable/method-call URLs while exempting `ALLOWED_DOMAINS`/`ALLOWED_HOSTS` allowlists; added `CR-LDAP-001` (`LdapInjectionRule`) and `CR-XPATH-001` (`XpathInjectionRule`).
+- **CLI AST & Polyglot Taint Upgrades**: Added reassignment taint tracking, `new RegExp(taintedVar)` (`CR-REDOS-001`), and `Object.assign(..., req.body)` (`CR-PROTO-001`) in `jsAstAnalyzer.js`, plus Python/Go SSRF (`requests.get`/`http.Get`) and Path Traversal (`open`/`os.Open`) variable taint in `scanner.js`.
+
 ## [3.6.6] - 2026-12-26
 ### SpEL, Zip Slip, Unsafe YAML, SSRF & Precision Taint Upgrades
 - **New Security & IaC Rules**: Added `CR-CORS-003` (wildcard CORS + credentials), `CR-DESER-003` (SnakeYAML `new Yaml().load()` / Python `yaml.load()`), `CR-SSRF-003` (unvalidated Node `fetch`/`axios` URL), `CR-SPEL-001` (Spring SpEL injection), `CR-ZIP-001` (Zip Slip path traversal), and `CR-DOCKER-002` (missing non-root `USER`).
