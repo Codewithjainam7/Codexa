@@ -192,7 +192,7 @@ test("v3.6.7 Reassignment Taint, ReDoS/Proto JS AST, Python/Go SSRF/Path Taint &
   assert(jsHits.some(h => h.ruleId === "CR-PROTO-001"), "Expected CR-PROTO-001 req.body merge");
 
   fs.writeFileSync(path.join(tmpDir, "client.py"), "def fetch(h, p):\n    u = f\"https://{h}/data\"\n    requests.get(u)\n    fp = f\"/var/data/{p}\"\n    open(fp)\n");
-  fs.writeFileSync(path.join(tmpDir, "DirSvc.java"), "ctx.search(\"ou=people\", \"(uid=\" + user + \")\", null);\nxpath.evaluate(\"//user[@id='\" + user + \"']\", doc);\n");
+  fs.writeFileSync(path.join(tmpDir, "DirSvc.java"), "DirContext ctx;\nctx.search(\"ou=people\", \"(uid=\" + user + \")\", null);\nxpath.evaluate(\"//user[@id='\" + user + \"']\", doc);\n");
 
   const res = scanProject(tmpDir);
   const ids = new Set(res.findings.map(f => f.ruleId));
