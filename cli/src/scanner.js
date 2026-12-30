@@ -377,6 +377,60 @@ function scanFile(filePath, rootDir = process.cwd(), options = {}) {
     }
   }
 
+  // 2c. SSRF & Path Traversal Variable Taint Propagation (Python f-string / Go fmt.Sprintf)
+  const taintedUrlOrPathVars = new Set();
+  const urlPathAssignRegex = /(?:const|let|var)?\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*:?=\s*(?:fmt\.Sprintf\s*\(\s*["'](?:https?:\/\/|\/)|f["'](?:https?:\/\/|\/)[^"']*\{[^}]+\})/i;
+  const ssrfSinkVarRegex = /(?:requests\.(?:get|post|put|delete)|urllib\.request\.urlopen|http\.(?:Get|Post))\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:,|\))/;
+  const pathSinkVarRegex = /(?:os\.(?:Open|ReadFile)|open)\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:,|\))/;
+
+  for (let i = 0; i < codeLines.length; i++) {
+    const cl = codeLines[i];
+    const assignMatch = cl.match(urlPathAssignRegex);
+    if (assignMatch) {
+      taintedUrlOrPathVars.add(assignMatch[1]);
+    }
+    const ssrfMatch = cl.match(ssrfSinkVarRegex);
+    if (ssrfMatch && taintedUrlOrPathVars.has(ssrfMatch[1])) {
+      const lineNum = i + 1;
+      const dedupKey = `${relativePath}:${lineNum}:CR-SEC-004`;
+      if (!seenKeys.has(dedupKey)) {
+        seenKeys.add(dedupKey);
+        findings.push({
+          ruleId: "CR-SEC-004",
+          title: "SSRF via Dynamically Formatted URL Variable",
+          category: "SECURITY",
+          severity: "HIGH",
+          cwe: "CWE-918",
+          file: relativePath,
+          line: lineNum,
+          snippet: lines[i].trim().slice(0, 120),
+          description: `Formatted URL variable '${ssrfMatch[1]}' flows into outbound HTTP client call.`,
+          remediation: "Validate target hostnames against an explicit allowlist before issuing outbound requests."
+        });
+      }
+    }
+    const pathMatch = cl.match(pathSinkVarRegex);
+    if (pathMatch && taintedUrlOrPathVars.has(pathMatch[1])) {
+      const lineNum = i + 1;
+      const dedupKey = `${relativePath}:${lineNum}:CR-PATH-001`;
+      if (!seenKeys.has(dedupKey)) {
+        seenKeys.add(dedupKey);
+        findings.push({
+          ruleId: "CR-PATH-001",
+          title: "Path Traversal via Dynamically Formatted File Path",
+          category: "SECURITY",
+          severity: "HIGH",
+          cwe: "CWE-22",
+          file: relativePath,
+          line: lineNum,
+          snippet: lines[i].trim().slice(0, 120),
+          description: `Formatted path variable '${pathMatch[1]}' flows into file system sink without canonical prefix check.`,
+          remediation: "Resolve the canonical path and verify it stays within the intended base directory."
+        });
+      }
+    }
+  }
+
   // 3. Structural Multi-Line JS/TS Analysis (Template SQL & Dynamic eval/Function)
   if ([".js", ".jsx", ".ts", ".tsx", ".mjs"].includes(ext)) {
     const astFindings = analyzeJsTsStructure(content, relativePath);
