@@ -10,10 +10,10 @@ public record HealthResponse(
         int ruleCatalogCount
 ) {
     public HealthResponse(String status, String appName, String version, Instant timestamp) {
-        this(status, appName, version, timestamp, 97);
+        this(status, appName, version, timestamp, 99);
     }
 
     public static HealthResponse ok() {
-        return new HealthResponse("UP", "Codexa Security Platform", "3.6.6", Instant.now(), 97);
+        return new HealthResponse("UP", "Codexa Security Platform", "3.6.7", Instant.now(), 99);
     }
 }
