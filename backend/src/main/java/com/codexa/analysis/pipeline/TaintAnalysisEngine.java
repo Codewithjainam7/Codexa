@@ -7,6 +7,7 @@ import com.github.javaparser.ast.body.Parameter;
 import com.github.javaparser.ast.body.VariableDeclarator;
 import com.github.javaparser.ast.expr.AssignExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
+import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -40,7 +41,10 @@ public class TaintAnalysisEngine {
             Map.entry("readObject", "DESERIALIZATION"),
             Map.entry("sendRedirect", "OPEN_REDIRECT"),
             Map.entry("forName", "UNSAFE_REFLECTION"),
-            Map.entry("parseExpression", "SPEL_INJECTION")
+            Map.entry("parseExpression", "SPEL_INJECTION"),
+            Map.entry("create", "SSRF"),
+            Map.entry("search", "LDAP_INJECTION"),
+            Map.entry("evaluate", "XPATH_INJECTION")
     );
 
     private final TaintSanitizerRecognizer sanitizerRecognizer;
@@ -117,7 +121,38 @@ public class TaintAnalysisEngine {
                 }
             });
 
-            // 3. Trace into Critical Execution Sinks
+            // 2c. Track StringBuilder/StringBuffer append() taint propagation
+            method.findAll(MethodCallExpr.class).forEach(call -> {
+                if ("append".equals(call.getNameAsString()) && call.getScope().isPresent() && call.getArguments().size() == 1) {
+                    String scopeVar = call.getScope().get().toString();
+                    String argCode = call.getArgument(0).toString();
+                    if (!sanitizerRecognizer.isExpressionSanitized(argCode) && containsIdentifier(argCode, taintedVariables)) {
+                        taintedVariables.add(scopeVar);
+                        int line = call.getRange().map(r -> r.begin.line).orElse(1);
+                        traceLog.add(String.format("Taint Append [L%d]: Buffer '%s' tainted via append(%s)", line, scopeVar, argCode));
+                    }
+                }
+            });
+
+            // 3. Trace into Critical Execution Sinks (MethodCallExpr + ObjectCreationExpr)
+            method.findAll(ObjectCreationExpr.class).forEach(creation -> {
+                String typeName = creation.getTypeAsString();
+                String sinkType = "ProcessBuilder".equals(typeName) ? "COMMAND_INJECTION"
+                        : "URL".equals(typeName) ? "SSRF"
+                        : null;
+                if (sinkType != null) {
+                    for (int i = 0; i < creation.getArguments().size(); i++) {
+                        String argStr = creation.getArgument(i).toString();
+                        if (!sanitizerRecognizer.isExpressionSanitized(argStr) && containsIdentifier(argStr, taintedVariables)) {
+                            int line = creation.getRange().map(r -> r.begin.line).orElse(1);
+                            List<String> currentTrace = new ArrayList<>(traceLog);
+                            currentTrace.add(String.format("Taint Sink Reached [L%d]: Instantiated 'new %s' with tainted argument '%s'", line, typeName, argStr));
+                            sinkHits.add(new TaintSinkHit(sinkType, "new " + typeName, line, creation.toString(), currentTrace));
+                        }
+                    }
+                }
+            });
+
             method.findAll(MethodCallExpr.class).forEach(call -> {
                 String methodName = call.getNameAsString();
                 if (CRITICAL_SINKS.containsKey(methodName)) {
